@@ -7,7 +7,10 @@ import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  main: {},
+  main: {
+    // original-fs vem embutido no Electron (ver src/main/fs.ts): não é para empacotar.
+    build: { rollupOptions: { external: ['original-fs'] } }
+  },
   preload: {},
   renderer: {
     plugins: [react()]

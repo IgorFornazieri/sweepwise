@@ -1,6 +1,6 @@
 // Testes das regras puras. "describe" agrupa, "it" é um caso, "expect" confere.
 import { describe, expect, it } from 'vitest'
-import { describeAge, formatBytes, isProtectedPath, isStale, normalizePath, totalSize } from './rules'
+import { describeAge, formatBytes, isInsidePath, isProtectedPath, isStale, normalizePath, totalSize, withoutNested } from './rules'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 1)
@@ -50,6 +50,12 @@ describe('isProtectedPath', () => {
     expect(isProtectedPath('C:\\Users\\igor\\Downloads\\instalador-velho', sys)).toBe(false)
   })
 
+  it('protege C:\\Users e o perfil de qualquer usuário', () => {
+    expect(isProtectedPath('C:\\Users', sys)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\Public', sys)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\Public\\Videos\\velho', sys)).toBe(false)
+  })
+
   it('não se confunde com nomes parecidos', () => {
     expect(isProtectedPath('C:\\WindowsBackup', sys)).toBe(false)
   })
@@ -61,5 +67,13 @@ describe('utilitários', () => {
   })
   it('soma tamanhos', () => {
     expect(totalSize([{ sizeBytes: 2 }, { sizeBytes: 3 }])).toBe(5)
+  })
+})
+
+describe('withoutNested', () => {
+  it('tira o que já está dentro de outro item', () => {
+    const items = [{ path: 'D:\\proj\\velho\\node_modules' }, { path: 'D:\\proj\\velho' }, { path: 'D:\\proj\\velhoX' }]
+    expect(withoutNested(items).map((i) => i.path)).toEqual(['D:\\proj\\velho', 'D:\\proj\\velhoX'])
+    expect(isInsidePath('D:\\proj\\velhoX', 'D:\\proj\\velho')).toBe(false)
   })
 })

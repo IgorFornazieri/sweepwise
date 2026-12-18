@@ -176,12 +176,28 @@ ul.plain li{margin-bottom:8px}
       <li><b>Lixeira, nunca apagar de vez.</b> A limpeza usa <code>shell.trashItem</code> do Electron; tudo pode ser restaurado. (<code>src/main/cleaner.ts</code>)</li>
       <li><b>Pastas proibidas.</b> Raiz do disco, Windows, Arquivos de Programas e as pastas principais do usuário são recusadas pela função <code>isProtectedPath</code>, que tem testes próprios. (<code>src/shared/rules.ts</code>)</li>
       <li><b>Só o que foi encontrado.</b> O processo principal guarda o resultado de cada varredura e só limpa itens dessa lista. Se a tela mandar um caminho qualquer, ele é ignorado. (<code>src/main/ipc.ts</code>)</li>
-      <li><b>Tela isolada.</b> Com <code>contextIsolation</code> e <code>sandbox</code>, a tela não tem Node.js; ela só enxerga as 5 funções que o preload expõe. (<code>src/main/index.ts</code>)</li>
+      <li><b>Tela isolada.</b> Com <code>contextIsolation</code> e <code>sandbox</code>, a tela não tem Node.js; ela só enxerga as funções que o preload expõe. (<code>src/main/index.ts</code>)</li>
     </ul>
   </div>
 </section>
 
-<section class="band soft" id="pastas">
+<section class="band soft" id="varredura">
+  <div class="wrap two">
+    <div>
+      <h2>A varredura completa</h2>
+      <p>A terceira aba passa pelos discos inteiros. Ela usa três ideias que as outras abas não precisavam.</p>
+    </div>
+    <ul class="plain">
+      <li><b>O processo principal fala sem ser perguntado.</b> Até aqui era pergunta e resposta (<code>invoke</code> / <code>handle</code>, como uma chamada HTTP). O andamento é o contrário: o processo principal manda <code>event.sender.send('fullscan:progress', p)</code> várias vezes, e a tela fica ouvindo com <code>ipcRenderer.on</code>, como um Observable do RxJS que você assina e depois cancela a inscrição. Os avisos saem no máximo a cada 200 ms, para não afogar a tela. (<code>src/preload/index.ts</code>, <code>src/main/ipc.ts</code>)</li>
+      <li><b>Cancelar com AbortController.</b> É o mesmo objeto que cancela um <code>fetch</code>. O botão Cancelar chama <code>abort()</code>, e a varredura confere <code>signal.aborted</code> em cada pasta antes de seguir. (<code>src/main/fullScan.ts</code>)</li>
+      <li><b>Recursão que sobe a resposta.</b> Cada pasta devolve para a de cima o tamanho e a data do arquivo mais novo. Se a pasta inteira está parada e é grande, ela vira uma sugestão só e substitui as de dentro: aparece <code>Fotos2019</code>, não cada mês. <code>node_modules</code> não conta como "uso" do projeto, então um projeto parado tem o node_modules sugerido como "Seguro".</li>
+      <li><b>Catálogo como dado, não como código.</b> Os 28 caches conhecidos, com "o que é" e "se apagar", ficam numa lista em <code>src/shared/catalog.ts</code>. Os dois lados usam o mesmo texto: o processo principal para procurar, a demonstração para mostrar. Para ensinar um cache novo ao app, basta uma linha a mais. Um teste confere que toda entrada tem as duas explicações.</li>
+      <li><b>Etiquetas de segurança.</b> Cada item é <i>Seguro</i>, <i>Atenção</i> (ex.: shaders, que os jogos recompilam) ou <i>Você decide</i> (pastas pessoais). A confirmação antes de limpar lembra quantos itens de cada tipo estão marcados.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="pastas">
   <div class="wrap two">
     <div>
       <h2>Onde fica cada coisa</h2>
@@ -195,13 +211,16 @@ ul.plain li{margin-bottom:8px}
 │  │  ├─ ipc.ts        recebe os pedidos da tela
 │  │  ├─ scanner.ts    mede pastas e acha as paradas
 │  │  ├─ cleaner.ts    manda para a Lixeira
-│  │  └─ cacheLocations.ts  caches conhecidos do Windows
+│  │  ├─ fullScan.ts   varredura completa dos discos
+│  │  ├─ drives.ts     lista C:, D:... com espaço livre
+│  │  └─ cacheLocations.ts  acha no PC os caches do catálogo
 │  ├─ preload/index.ts ponte: cria window.faxina
 │  ├─ renderer/        a tela (React)
 │  │  ├─ index.html
 │  │  └─ src/  App.tsx, store.ts, api.ts, demoApi.ts,
 │  │           theme.ts, components/
-│  └─ shared/          types.ts e rules.ts
+│  └─ shared/          types.ts, rules.ts e catalog.ts
+│                      (os textos "o que é / se apagar")
 ├─ electron.vite.config.mts   build do app Electron
 ├─ vite.web.config.mts        build da demo web
 ├─ vitest.config.mts          testes
@@ -211,7 +230,7 @@ ul.plain li{margin-bottom:8px}
   </div>
 </section>
 
-<section class="band" id="comandos">
+<section class="band soft" id="comandos">
   <div class="wrap">
     <h2>Comandos do dia a dia</h2>
     <p>Todos rodam dentro da pasta do projeto, no terminal.</p>
@@ -224,14 +243,14 @@ ul.plain li{margin-bottom:8px}
   </div>
 </section>
 
-<section class="band soft" id="entrevista">
+<section class="band" id="entrevista">
   <div class="wrap two">
     <div>
       <h2>Como contar o projeto numa entrevista</h2>
       <p>Uma versão de 30 segundos, com as decisões que mostram maturidade técnica. Adapte com suas palavras.</p>
     </div>
     <div class="pitch">
-      <p>"Fiz o Faxina, um limpador de disco para Windows em Electron com React, TypeScript, MUI e Zustand. Separei bem os processos: a tela não tem acesso ao Node, só a uma API tipada exposta pelo preload, e o processo principal só limpa o que apareceu numa varredura, sempre mandando para a Lixeira."</p>
+      <p>"Fiz o Faxina, um limpador de disco para Windows em Electron com React, TypeScript, MUI e Zustand. Separei bem os processos: a tela não tem acesso ao Node, só a uma API tipada exposta pelo preload, e o processo principal só limpa o que apareceu numa varredura, sempre mandando para a Lixeira. A varredura completa percorre os discos inteiros, manda o andamento para a tela por IPC e pode ser cancelada com um AbortController. Cada sugestão diz o que acontece se apagar."</p>
       <p>"A mesma interface TypeScript tem uma implementação de demonstração, então a tela também roda no navegador e está publicada no GitHub Pages. As regras de segurança, a limpeza e a store têm testes no Vitest, que rodam no GitHub Actions a cada push."</p>
     </div>
   </div>
@@ -241,13 +260,13 @@ ul.plain li{margin-bottom:8px}
 {
 const steps = [
   {k:'Passo 1 · Clique', t:'Você clica no botão', f:'src/renderer/src/components/CachePanel.tsx', d:'O botão é um componente pronto do MUI. O <code>onClick</code> chama uma função que mora na store, não no componente.', c:'&lt;Button variant="contained" onClick={scan}&gt;\n  Procurar caches\n&lt;/Button&gt;', n:['n-btn'], a:['a1']},
-  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "scan". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'scan' })\n  const caches = await faxinaApi.scanCaches()\n  ...", n:['n-store'], a:['a2']},
+  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "scan". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'scan' })\n  replaceList('cache', await faxinaApi.scanCaches())\n  ...", n:['n-store'], a:['a2']},
   {k:'Passo 3 · API', t:'api.ts decide de onde vêm os dados', f:'src/renderer/src/api.ts', d:'Dentro do Electron existe <code>window.faxina</code>, criado pelo preload. Então o pedido segue para a ponte.', dw:'No navegador não existe <code>window.faxina</code>. O api.ts usa o demoApi, que devolve dados de exemplo com a mesma interface. A tela nem percebe a diferença, e a viagem termina aqui: a resposta volta direto para a store (passo 7).', c:'export const isDemo = !window.faxina\nexport const api = isDemo ? createDemoApi() : window.faxina', n:['n-api'], a:['a3'], aw:['a3d'], nw:['n-api','n-demo']},
   {k:'Passo 4 · Ponte', t:'O preload atravessa a fronteira', f:'src/preload/index.ts', d:'A tela não pode falar com o Node. O preload manda uma mensagem com um nome, <code>scan:caches</code>, pelo IPC (comunicação entre processos) e espera a resposta, como uma chamada HTTP só que dentro do próprio PC.', c:"scanCaches: () =>\n  ipcRenderer.invoke('scan:caches')", n:['n-pre'], a:['a4'], web:false},
   {k:'Passo 5 · Processo principal', t:'ipc.ts recebe o pedido', f:'src/main/ipc.ts', d:'O processo principal registrou um "ouvinte" para cada nome de mensagem. Ele chama a função de varredura com a lista de caches conhecidos do Windows.', c:"ipcMain.handle('scan:caches', async () =>\n  remember(await scanCaches(knownCaches())))", n:['n-ipc'], a:['a5'], web:false},
   {k:'Passo 6 · Disco', t:'O Node lê o disco de verdade', f:'src/main/scanner.ts', d:'<code>measureFolder</code> percorre cada pasta com <code>readdir</code> e <code>lstat</code> do Node, somando tamanhos e guardando a data do arquivo mais novo. Oito "trabalhadores" leem pastas ao mesmo tempo, e atalhos são ignorados para não entrar em loop.', c:'const info = await lstat(full)\nif (info.isSymbolicLink()) continue\nif (info.isDirectory()) pending.push(full)\nelse stats.sizeBytes += info.size', n:['n-scan','n-disk'], a:['a6'], web:false},
-  {k:'Passo 7 · Volta', t:'A resposta faz o caminho de volta', f:'src/main/ipc.ts → src/renderer/src/store.ts', d:'O processo principal guarda os itens encontrados na "lista de permitidos" (só eles poderão ser limpos) e devolve a lista. Ela atravessa o preload e chega à store, que grava com <code>set</code>.', dw:'O demoApi devolve os dados de exemplo depois de uma pequena espera, e a store grava com <code>set</code>, igualzinho ao app de verdade.', c:"set({ caches, busy: null })", n:['n-ipc','n-pre','n-api','n-store'], a:['a7'], nw:['n-demo','n-api','n-store'], aw:['a3d','a7']},
-  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/ItemList.tsx', d:'O componente da lista lê <code>caches</code> da store com um seletor. Como esse valor mudou, só ele se redesenha e mostra os itens com tamanho e barrinha.', c:'const items = useFaxina((s) => s.caches)', n:['n-list','n-store'], a:['a8']}
+  {k:'Passo 7 · Volta', t:'A resposta faz o caminho de volta', f:'src/main/ipc.ts → src/renderer/src/store.ts', d:'O processo principal guarda os itens encontrados na "lista de permitidos" (só eles poderão ser limpos) e devolve a lista. Ela atravessa o preload e chega à store, que grava com <code>set</code>.', dw:'O demoApi devolve os dados de exemplo depois de uma pequena espera, e a store grava com <code>set</code>, igualzinho ao app de verdade.', c:"set({ lists: { ...s.lists, cache: items } })", n:['n-ipc','n-pre','n-api','n-store'], a:['a7'], nw:['n-demo','n-api','n-store'], aw:['a3d','a7']},
+  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/ItemList.tsx', d:'O componente da aba lê <code>lists.cache</code> da store com um seletor. Como esse valor mudou, só ele se redesenha e mostra os itens com tamanho e barrinha.', c:'const items = useFaxina((s) => s.lists.cache)', n:['n-list','n-store'], a:['a8']}
 ];
 const pecas = [
   {n:'Electron', tag:'Programa de desktop feito com tecnologia web', d:'Junta um Chromium, que desenha a tela, e um Node.js, que acessa o computador. VS Code, Discord e Slack são feitos com ele. Aqui ele cria a janela e é o único que lê e limpa arquivos.', like:'O <b>Ionic/Cordova</b> empacota um site como app de celular. O Electron faz o mesmo para Windows, Mac e Linux.', f:'src/main/index.ts'},

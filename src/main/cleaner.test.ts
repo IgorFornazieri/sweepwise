@@ -4,7 +4,7 @@ import type { ScanItem } from '../shared/types'
 import { cleanItems } from './cleaner'
 
 function item(kind: ScanItem['kind'], path: string, sizeBytes = 1000): ScanItem {
-  return { id: path, kind, label: path, path, sizeBytes, fileCount: 1, lastModified: 0 }
+  return { id: path, kind, label: path, path, sizeBytes, fileCount: 1, lastModified: 0, safety: 'safe', whatIs: '', ifDeleted: '' }
 }
 
 describe('cleanItems', () => {

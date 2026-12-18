@@ -1,6 +1,6 @@
 # Faxina 🧹
 
-Limpador de disco para Windows. Encontra **caches** (arquivos temporários do Windows, npm, Chrome, Edge, VS Code...) e **pastas paradas** há meses, mostra quanto cada um ocupa e manda o que você escolher para a **Lixeira**. Nada é apagado de vez.
+Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Discord, CapCut, shaders de jogos, npm...), **restos de projetos parados**, **downloads antigos** e **pastas paradas** há meses. Cada sugestão diz **o que é e o que acontece se você apagar**, e o que você escolher vai para a **Lixeira**. Nada é apagado de vez.
 
 **Baixar para Windows:** [instalador na página de Releases](https://github.com/IgorFornazieri/faxina/releases/latest)  
 **Demonstração no navegador:** https://igorfornazieri.github.io/faxina/ (dados de exemplo, nada é apagado)
@@ -10,12 +10,19 @@ Limpador de disco para Windows. Encontra **caches** (arquivos temporários do Wi
 ## O que ele faz
 
 - **Caches:** mede as pastas de cache conhecidas e esvazia por dentro, mantendo a pasta (o programa dono espera que ela exista).
+- **Varredura completa:** passa pelos discos inteiros (C:, D:...) com andamento ao vivo e botão de cancelar, e junta tudo num lugar só:
+  - caches de um catálogo com 28 tipos (`src/shared/catalog.ts`);
+  - `node_modules`, `Library` do Unity e `.godot` de projetos parados (as ferramentas recriam sozinhas);
+  - instaladores e arquivos compactados antigos na pasta Downloads;
+  - pastas grandes paradas, agrupadas no nível mais alto (aparece `Fotos2019`, não cada subpasta dela).
+- **Etiqueta em cada item:** *Seguro* (nada muda), *Atenção* (funciona, mas algo fica mais lento na primeira vez, como o cache de shaders, que os jogos recompilam) ou *Você decide* (arquivos pessoais).
 - **Pastas paradas:** você escolhe uma pasta (Projetos, Downloads...) e um tempo (3 meses a 2 anos); o app lista as subpastas em que nenhum arquivo mudou nesse período.
 - **Seguro por padrão:**
   - tudo vai para a Lixeira, então dá para desfazer;
-  - raiz do disco, Windows, Arquivos de Programas e as pastas principais do usuário são bloqueados;
+  - raiz do disco, Windows, Arquivos de Programas e as pastas principais do usuário são bloqueados; a varredura nem entra no Windows, em Arquivos de Programas, no AppData (fora do catálogo) e nas bibliotecas da Steam;
+  - se uma pasta e algo dentro dela forem marcados, só a pasta é enviada (o total não conta o mesmo espaço duas vezes);
   - o processo principal só aceita limpar caminhos que apareceram numa varredura, nunca um caminho qualquer vindo da tela;
-  - a tela roda isolada do Node.js (`contextIsolation`, `sandbox`) e só enxerga 5 funções expostas pelo preload.
+  - a tela roda isolada do Node.js (`contextIsolation`, `sandbox`) e só enxerga as funções expostas pelo preload.
 
 ## Tecnologias
 

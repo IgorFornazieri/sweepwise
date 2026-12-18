@@ -18,15 +18,17 @@ import { selectedItems, useFaxina } from '../store'
 export function SummaryBar() {
   // Lemos cada pedaço da store separado e calculamos a seleção aqui.
   // (Um seletor que devolve lista nova a cada chamada faria o React redesenhar sem parar.)
-  const caches = useFaxina((s) => s.caches)
-  const stale = useFaxina((s) => s.stale)
+  const lists = useFaxina((s) => s.lists)
   const selected = useFaxina((s) => s.selected)
   const busy = useFaxina((s) => s.busy)
   const clean = useFaxina((s) => s.clean)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const items = selectedItems({ caches, stale, selected })
+  const items = selectedItems({ lists, selected })
   const size = totalSize(items)
+  // Itens que pedem atenção: vale lembrar antes de confirmar.
+  const decide = items.filter((i) => i.safety === 'decide').length
+  const caution = items.filter((i) => i.safety === 'caution').length
 
   return (
     <Paper sx={{ p: 2.5, mb: 3, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
@@ -61,6 +63,17 @@ export function SummaryBar() {
             {items.length} item(ns) vão para a Lixeira do Windows. Dá para restaurar de lá se precisar. O espaço só é
             liberado de verdade quando você esvaziar a Lixeira.
           </DialogContentText>
+          {decide > 0 && (
+            <DialogContentText sx={{ mt: 1.5, color: 'text.primary' }}>
+              {decide} item(ns) marcados como "Você decide": pastas e arquivos pessoais. Confira se não tem nada
+              importante.
+            </DialogContentText>
+          )}
+          {caution > 0 && (
+            <DialogContentText sx={{ mt: 1.5 }}>
+              {caution} item(ns) com "Atenção": funcionam depois, mas algo fica mais lento na primeira vez.
+            </DialogContentText>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)}>Cancelar</Button>

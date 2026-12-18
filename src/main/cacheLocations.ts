@@ -1,21 +1,50 @@
-// Pastas de cache conhecidas no Windows. Cache = cópia temporária que o
-// programa recria sozinho quando precisa, por isso é seguro limpar.
-import { existsSync } from 'node:fs'
+// Transforma o catálogo (src/shared/catalog.ts) nos caches que existem neste PC:
+// troca %LOCALAPPDATA% etc. pelos caminhos reais e expande o "*" (perfis).
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { CACHE_CATALOG } from '../shared/catalog'
+import type { FoundCache } from './scanner'
 
-export function knownCaches(env: NodeJS.ProcessEnv = process.env): { label: string; path: string }[] {
-  const local = env.LOCALAPPDATA ?? ''
-  const home = env.USERPROFILE ?? ''
-  const roaming = env.APPDATA ?? ''
-  const candidates = [
-    { label: 'Arquivos temporários do Windows', path: env.TEMP ?? join(local, 'Temp') },
-    { label: 'Cache do npm', path: join(local, 'npm-cache') },
-    { label: 'Cache do Yarn', path: join(local, 'Yarn', 'Cache') },
-    { label: 'Cache do pip (Python)', path: join(local, 'pip', 'cache') },
-    { label: 'Cache do Gradle', path: join(home, '.gradle', 'caches') },
-    { label: 'Cache do Google Chrome', path: join(local, 'Google', 'Chrome', 'User Data', 'Default', 'Cache') },
-    { label: 'Cache do Microsoft Edge', path: join(local, 'Microsoft', 'Edge', 'User Data', 'Default', 'Cache') },
-    { label: 'Cache do VS Code', path: join(roaming, 'Code', 'Cache') }
-  ]
-  return candidates.filter((c) => local && existsSync(c.path))
+function expandVars(template: string, env: NodeJS.ProcessEnv): string | null {
+  const vars: Record<string, string | undefined> = {
+    '%LOCALAPPDATA%': env.LOCALAPPDATA,
+    '%APPDATA%': env.APPDATA,
+    '%TEMP%': env.TEMP,
+    '%USERPROFILE%': env.USERPROFILE
+  }
+  for (const [name, value] of Object.entries(vars)) {
+    if (template.startsWith(name)) return value ? value + template.slice(name.length) : null
+  }
+  return template
+}
+
+/** Resolve um caminho com "*" em todas as pastas que existem. Devolve [caminho, nome do "*"]. */
+function expandStar(path: string): [string, string | null][] {
+  const star = path.indexOf('*')
+  if (star === -1) return existsSync(path) ? [[path, null]] : []
+  const base = path.slice(0, star - 1)
+  const rest = path.slice(star + 1)
+  if (!existsSync(base)) return []
+  let names: string[] = []
+  try {
+    names = readdirSync(base, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+  } catch {
+    return []
+  }
+  return names.map((n): [string, string] => [join(base, n) + rest, n]).filter(([p]) => existsSync(p))
+}
+
+export function knownCaches(env: NodeJS.ProcessEnv = process.env): FoundCache[] {
+  const found: FoundCache[] = []
+  for (const entry of CACHE_CATALOG) {
+    const path = expandVars(entry.path, env)
+    if (!path) continue
+    for (const [real, profile] of expandStar(path)) {
+      const label = profile && profile !== 'Default' ? `${entry.label} (${profile})` : entry.label
+      found.push({ label, path: real, safety: entry.safety, whatIs: entry.whatIs, ifDeleted: entry.ifDeleted })
+    }
+  }
+  return found
 }

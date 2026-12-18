@@ -1,6 +1,6 @@
 {
   "name": "faxina",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Limpador de disco para Windows: encontra caches e pastas paradas e manda para a Lixeira.",
   "main": "out/main/index.js",
   "author": "Igor Fornazieri",

@@ -9,7 +9,8 @@ import { ItemList } from './ItemList'
 afterEach(cleanup)
 
 const items: ScanItem[] = [
-  { id: 'a', kind: 'cache', label: 'Cache do npm', path: 'C:\\npm', sizeBytes: 2048, fileCount: 3, lastModified: 0 }
+  { id: 'a', kind: 'cache', label: 'Cache do npm', path: 'C:\\npm', sizeBytes: 2048, fileCount: 3, lastModified: 0,
+    safety: 'caution', whatIs: 'Pacotes baixados.', ifDeleted: 'Baixa de novo.' }
 ]
 
 describe('ItemList', () => {
@@ -24,5 +25,13 @@ describe('ItemList', () => {
     render(<ItemList items={items} selected={[]} onToggle={onToggle} now={0} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cache do npm' }))
     expect(onToggle).toHaveBeenCalledWith('a')
+  })
+})
+
+describe('ItemList: explicações', () => {
+  it('mostra a etiqueta de segurança e o que acontece se apagar', () => {
+    render(<ItemList items={items} selected={[]} onToggle={() => {}} now={0} />)
+    expect(screen.getByText('Atenção')).toBeTruthy()
+    expect(screen.getByText(/Se apagar: Baixa de novo\./)).toBeTruthy()
   })
 })

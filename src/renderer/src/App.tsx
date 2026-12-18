@@ -1,12 +1,12 @@
 // Componente raiz: barra do app, resumo, abas e a mensagem de resultado.
 import { AppBar, Box, Chip, Container, Snackbar, Tab, Tabs, Toolbar, Tooltip, Typography } from '@mui/material'
 import CleaningIcon from '@mui/icons-material/CleaningServicesOutlined'
-import type { ItemKind } from '../../shared/types'
 import { isDemo } from './api'
-import { useFaxina } from './store'
+import { useFaxina, type TabId } from './store'
 import { SummaryBar } from './components/SummaryBar'
 import { CachePanel } from './components/CachePanel'
 import { StalePanel } from './components/StalePanel'
+import { FullScanPanel } from './components/FullScanPanel'
 import { DemoBanner } from './components/DemoBanner'
 
 export default function App() {
@@ -34,11 +34,14 @@ export default function App() {
       <Container maxWidth="md" sx={{ py: 3 }}>
         {isDemo && <DemoBanner />}
         <SummaryBar />
-        <Tabs value={tab} onChange={(_e, value: ItemKind) => setTab(value)} sx={{ mb: 2 }}>
+        <Tabs value={tab} onChange={(_e, value: TabId) => setTab(value)} sx={{ mb: 2 }}>
           <Tab value="cache" label="Caches" />
           <Tab value="stale" label="Pastas paradas" />
+          <Tab value="full" label="Varredura completa" />
         </Tabs>
-        {tab === 'cache' ? <CachePanel /> : <StalePanel />}
+        {tab === 'cache' && <CachePanel />}
+        {tab === 'stale' && <StalePanel />}
+        {tab === 'full' && <FullScanPanel />}
       </Container>
 
       <Snackbar

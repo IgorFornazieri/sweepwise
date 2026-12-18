@@ -1,0 +1,27 @@
+// Seletor "Parada há mais de...", usado nas abas de pastas paradas e de varredura completa.
+import { MenuItem, TextField } from '@mui/material'
+import { useFaxina } from '../store'
+
+const MONTH_OPTIONS = [3, 6, 12, 24]
+
+export function MonthsSelect() {
+  const months = useFaxina((s) => s.months)
+  const setMonths = useFaxina((s) => s.setMonths)
+
+  return (
+    <TextField
+      select
+      size="small"
+      label="Parada há mais de"
+      value={months}
+      onChange={(e) => setMonths(Number(e.target.value))}
+      sx={{ width: 170 }}
+    >
+      {MONTH_OPTIONS.map((m) => (
+        <MenuItem key={m} value={m}>
+          {m < 12 ? `${m} meses` : m === 12 ? '1 ano' : `${m / 12} anos`}
+        </MenuItem>
+      ))}
+    </TextField>
+  )
+}

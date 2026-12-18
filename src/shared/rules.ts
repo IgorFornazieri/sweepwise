@@ -47,6 +47,26 @@ function isInside(child: string, parent: string): boolean {
   return child === parent || child.startsWith(parent + '\\')
 }
 
+/** O caminho `child` é igual a `parent` ou fica dentro dele? */
+export function isInsidePath(child: string, parent: string): boolean {
+  return isInside(normalizePath(child), normalizePath(parent))
+}
+
+/**
+ * Remove os itens que já estão dentro de outro item da lista.
+ * Ex.: se "D:\Projetos\velho" e "D:\Projetos\velho\node_modules" estão
+ * marcados, só o primeiro conta (ele já leva o segundo junto). Assim o total
+ * não soma o mesmo espaço duas vezes.
+ */
+export function withoutNested<T extends { path: string }>(items: T[]): T[] {
+  const byLength = [...items].sort((a, b) => a.path.length - b.path.length)
+  const kept: T[] = []
+  for (const item of byLength) {
+    if (!kept.some((k) => isInsidePath(item.path, k.path))) kept.push(item)
+  }
+  return kept
+}
+
 export interface SystemFolders {
   windows: string
   programFiles: string[]
@@ -61,6 +81,8 @@ export interface SystemFolders {
 export function isProtectedPath(path: string, sys: SystemFolders): boolean {
   const p = normalizePath(path)
   if (/^[a-z]:\\?$/.test(p)) return true
+  // C:\Users e a pasta de perfil de cada usuário (C:\Users\Fulano)
+  if (/^[a-z]:\\users(\\[^\\]+)?$/.test(p)) return true
   if (isInside(p, normalizePath(sys.windows))) return true
   if (sys.programFiles.some((pf) => isInside(p, normalizePath(pf)))) return true
   const home = normalizePath(sys.userProfile)

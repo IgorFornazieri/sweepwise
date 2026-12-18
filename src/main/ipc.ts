@@ -1,13 +1,15 @@
 // IPC = "comunicação entre processos". A tela não acessa o disco: ela manda
 // um pedido com um nome ("scan:caches") e o processo principal responde.
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ScanItem } from '../shared/types'
-import { isProtectedPath, type SystemFolders } from '../shared/rules'
+import type { FullScanOptions, ScanItem } from '../shared/types'
+import { isProtectedPath, withoutNested, type SystemFolders } from '../shared/rules'
 import { knownCaches } from './cacheLocations'
 import { scanCaches, scanStale } from './scanner'
 import { cleanItems } from './cleaner'
+import { fullScan } from './fullScan'
+import { isDriveRoot, listDrives } from './drives'
 
 function systemFolders(): SystemFolders {
   const env = process.env
@@ -27,6 +29,9 @@ function remember(items: ScanItem[]): ScanItem[] {
   return items
 }
 
+// Controle da varredura completa em andamento (para poder cancelar).
+let running: AbortController | null = null
+
 export function registerIpc(): void {
   ipcMain.handle('scan:caches', async () => remember(await scanCaches(knownCaches())))
 
@@ -41,12 +46,42 @@ export function registerIpc(): void {
     return res.canceled ? null : res.filePaths[0]
   })
 
+  ipcMain.handle('drives:list', () => listDrives())
+
+  ipcMain.handle('fullscan:start', async (event, opts: FullScanOptions) => {
+    running?.abort()
+    const controller = new AbortController()
+    running = controller
+    const roots = opts.roots.filter(isDriveRoot)
+    try {
+      const items = await fullScan(
+        { roots, months: opts.months, minBytes: opts.minBytes },
+        {
+          sys: systemFolders(),
+          caches: knownCaches(),
+          downloadsDir: app.getPath('downloads'),
+          signal: controller.signal,
+          // O processo principal "empurra" o andamento para a tela.
+          onProgress: (p) => {
+            if (!event.sender.isDestroyed()) event.sender.send('fullscan:progress', p)
+          }
+        }
+      )
+      return remember(items)
+    } finally {
+      if (running === controller) running = null
+    }
+  })
+
+  ipcMain.handle('fullscan:cancel', () => running?.abort())
+
   ipcMain.handle('clean', async (_event, ids: string[]) => {
     const sys = systemFolders()
     const items = ids
       .map((id) => allowed.get(id))
       .filter((i): i is ScanItem => i !== undefined && !isProtectedPath(i.path, sys))
-    const results = await cleanItems(items, {
+    // Se uma pasta e algo dentro dela foram marcados, basta mandar a pasta.
+    const results = await cleanItems(withoutNested(items), {
       trash: (p) => shell.trashItem(p),
       listChildren: async (dir) => (await readdir(dir)).map((name) => join(dir, name))
     })
