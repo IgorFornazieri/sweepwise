@@ -2,7 +2,7 @@
 // Não precisa desenhar tela: chamamos as ações e olhamos o estado.
 import { describe, expect, it } from 'vitest'
 import { createDemoApi } from './demoApi'
-import { createSweepwiseStore, selectedItems } from './store'
+import { cleanMessage, createSweepwiseStore, selectedItems } from './store'
 
 function setup() {
   const store = createSweepwiseStore(createDemoApi(Date.now(), 0))
@@ -93,7 +93,7 @@ describe('store: varredura completa', () => {
     const store = createSweepwiseStore(createDemoApi(Date.now(), 30))
     await store.getState().loadDrives()
     const running = store.getState().startFullScan()
-    await store.getState().cancelFullScan()
+    await store.getState().cancelScan()
     await running
     expect(store.getState().message).toBe('Varredura cancelada.')
     expect(store.getState().scanned.full).toBe(false)
@@ -107,5 +107,58 @@ describe('store: varredura completa', () => {
     const id = store.getState().lists.cache[0].id
     store.getState().toggle(id)
     expect(selectedItems(store.getState())).toHaveLength(1)
+  })
+})
+
+describe('store: casos da revisão', () => {
+  it('"Marcar só os seguros" desmarca o resto (#3)', async () => {
+    const store = setup()
+    await store.getState().loadDrives()
+    await store.getState().startFullScan()
+    const items = store.getState().lists.full
+    const decide = items.find((i) => i.safety === 'decide')!
+    const safeIds = items.filter((i) => i.safety === 'safe').map((i) => i.id)
+    store.getState().toggle(decide.id)
+    store.getState().selectOnly(safeIds)
+    expect(store.getState().selected).toEqual(safeIds)
+  })
+
+  it('trocar de pasta limpa os resultados da anterior (#10)', async () => {
+    let n = 0
+    const api = createDemoApi(Date.now(), 0)
+    api.pickFolder = async () => `D:\\Pasta${++n}`
+    const store = createSweepwiseStore(api)
+    await store.getState().pickFolder()
+    await store.getState().scanStale()
+    const first = store.getState().lists.stale[0]
+    store.getState().toggle(first.id)
+
+    await store.getState().pickFolder()
+    const s = store.getState()
+    expect(s.folder).toBe('D:\\Pasta2')
+    expect(s.lists.stale).toEqual([])
+    expect(s.scanned.stale).toBe(false)
+    expect(s.selected).toEqual([])
+  })
+
+  it('a busca de pastas paradas pode ser cancelada (#16)', async () => {
+    const store = createSweepwiseStore(createDemoApi(Date.now(), 40))
+    await store.getState().pickFolder()
+    const running = store.getState().scanStale()
+    expect(store.getState().busy).toBe('stale')
+    await store.getState().cancelScan()
+    await running
+    expect(store.getState().message).toBe('Busca cancelada.')
+    expect(store.getState().busy).toBeNull()
+  })
+
+  it('o aviso conta falhas e itens recusados', () => {
+    const msg = cleanMessage([
+      { id: 'a', ok: false, trashed: 1, failed: 2, freedBytes: 1024 },
+      { id: 'b', ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true }
+    ])
+    expect(msg).toContain('1 KB foram para a Lixeira')
+    expect(msg).toContain('2 arquivo(s) ficaram')
+    expect(msg).toContain('1 item(ns) mudaram depois da busca')
   })
 })

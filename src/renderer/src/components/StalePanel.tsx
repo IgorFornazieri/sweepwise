@@ -2,6 +2,7 @@
 import { Box, Button, ButtonBase, Paper, Stack, Typography, alpha } from '@mui/material'
 import FolderIcon from '@mui/icons-material/FolderOpenRounded'
 import SearchIcon from '@mui/icons-material/SearchRounded'
+import StopIcon from '@mui/icons-material/StopRounded'
 import SparkleIcon from '@mui/icons-material/AutoAwesomeRounded'
 import { useSweepwise } from '../store'
 import { ui } from '../theme'
@@ -15,6 +16,7 @@ export function StalePanel() {
   const busy = useSweepwise((s) => s.busy)
   const pickFolder = useSweepwise((s) => s.pickFolder)
   const scan = useSweepwise((s) => s.scanStale)
+  const cancel = useSweepwise((s) => s.cancelScan)
   const items = useSweepwise((s) => s.lists.stale)
   const scanned = useSweepwise((s) => s.scanned.stale)
 
@@ -50,21 +52,32 @@ export function StalePanel() {
             </Typography>
           </ButtonBase>
           <MonthsSelect disabled={busy !== null} />
-          <Button
-            variant="contained"
-            startIcon={<SearchIcon />}
-            onClick={scan}
-            disabled={!folder || busy !== null}
-            sx={{ minHeight: 42 }}
-          >
-            Procurar
-          </Button>
+          {busy === 'stale' ? (
+            <Button
+              variant="outlined"
+              startIcon={<StopIcon />}
+              onClick={cancel}
+              sx={{ minHeight: 42, borderColor: alpha(ui.danger, 0.5), color: ui.danger }}
+            >
+              Cancelar
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              startIcon={<SearchIcon />}
+              onClick={scan}
+              disabled={!folder || busy !== null}
+              sx={{ minHeight: 42 }}
+            >
+              Procurar
+            </Button>
+          )}
         </Stack>
       </Paper>
 
-      {busy === 'scan' && <ScanningCard title="Olhando as subpastas" detail={folder ?? undefined} />}
+      {busy === 'stale' && <ScanningCard title="Olhando as subpastas" detail={folder ?? undefined} />}
 
-      {busy !== 'scan' && !scanned && (
+      {busy !== 'stale' && !scanned && (
         <EmptyState
           icon={<FolderIcon />}
           title="Escolha uma pasta para começar"
@@ -72,11 +85,11 @@ export function StalePanel() {
         />
       )}
 
-      {busy !== 'scan' && scanned && items.length === 0 && (
+      {busy !== 'stale' && scanned && items.length === 0 && (
         <EmptyState icon={<SparkleIcon />} title="Tudo em uso" text="Nenhuma subpasta parada há tanto tempo." />
       )}
 
-      {busy !== 'scan' && items.length > 0 && (
+      {busy !== 'stale' && items.length > 0 && (
         <>
           <ResultsSummary items={items} />
           <ResultsCard items={items} title="Subpastas paradas" description={folder ?? undefined} />

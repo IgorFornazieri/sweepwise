@@ -2,8 +2,8 @@
 // Qualquer componente lê daqui com useSweepwise((s) => s.algumaCoisa) e só
 // redesenha quando aquela "algumaCoisa" muda.
 import { create } from 'zustand'
-import type { DriveInfo, SweepwiseApi, FullScanProgress, ScanItem } from '../../shared/types'
-import { formatBytes, isInsidePath, withoutNested } from '../../shared/rules'
+import type { CleanResult, DriveInfo, SweepwiseApi, FullScanProgress, ScanItem } from '../../shared/types'
+import { afterClean, formatBytes, withoutNested } from '../../shared/rules'
 import { api } from './api'
 
 /** As três abas da tela. */
@@ -19,7 +19,7 @@ export interface SweepwiseState {
   months: number
   /** ids marcados com o checkbox */
   selected: string[]
-  busy: 'scan' | 'clean' | 'full' | null
+  busy: 'scan' | 'stale' | 'clean' | 'full' | null
   message: string | null
   // varredura completa
   drives: DriveInfo[]
@@ -32,13 +32,16 @@ export interface SweepwiseState {
   setMinBytes: (bytes: number) => void
   toggle: (id: string) => void
   setChecked: (ids: string[], checked: boolean) => void
+  /** Troca a seleção inteira por estes ids (ex.: "Marcar só os seguros"). */
+  selectOnly: (ids: string[]) => void
   pickFolder: () => Promise<void>
   scanCaches: () => Promise<void>
   scanStale: () => Promise<void>
   loadDrives: () => Promise<void>
   toggleRoot: (root: string) => void
   startFullScan: () => Promise<void>
-  cancelFullScan: () => Promise<void>
+  /** Cancela a busca em andamento (varredura completa ou pastas paradas). */
+  cancelScan: () => Promise<void>
   clean: () => Promise<void>
   dismissMessage: () => void
 }
@@ -48,6 +51,22 @@ export function allItems(s: Pick<SweepwiseState, 'lists'>): ScanItem[] {
   const seen = new Map<string, ScanItem>()
   for (const list of Object.values(s.lists)) for (const item of list) seen.set(item.id, item)
   return [...seen.values()]
+}
+
+function isCancelled(err: unknown): boolean {
+  return String(err).includes('cancelled')
+}
+
+/** Monta o aviso depois de uma limpeza. */
+export function cleanMessage(results: CleanResult[]): string {
+  const freed = results.reduce((sum, r) => sum + r.freedBytes, 0)
+  const failed = results.reduce((sum, r) => sum + r.failed, 0)
+  const refused = results.filter((r) => r.refused).length
+  return (
+    `${formatBytes(freed)} foram para a Lixeira.` +
+    (failed > 0 ? ` ${failed} arquivo(s) ficaram: estavam em uso ou sem permissão.` : '') +
+    (refused > 0 ? ` ${refused} item(ns) mudaram depois da busca e não foram limpos. Procure de novo.` : '')
+  )
 }
 
 /** Itens marcados, sem os que já estão dentro de outro item marcado. */
@@ -103,9 +122,22 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
           return { selected: checked ? [...others, ...ids] : others }
         }),
 
+      selectOnly: (ids) => set({ selected: [...new Set(ids)] }),
+
       pickFolder: async () => {
         const folder = await sweepwiseApi.pickFolder()
-        if (folder) set({ folder })
+        if (!folder || folder === get().folder) return
+        // Pasta nova: os resultados da anterior somem (e saem da seleção).
+        set((s) => {
+          const lists = { ...s.lists, stale: [] }
+          const stillThere = new Set(allItems({ lists }).map((i) => i.id))
+          return {
+            folder,
+            lists,
+            scanned: { ...s.scanned, stale: false },
+            selected: s.selected.filter((id) => stillThere.has(id))
+          }
+        })
       },
 
       scanCaches: async () => {
@@ -122,11 +154,11 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
       scanStale: async () => {
         const { folder, months } = get()
         if (!folder) return
-        set({ busy: 'scan' })
+        set({ busy: 'stale' })
         try {
           replaceList('stale', await sweepwiseApi.scanStale(folder, months))
-        } catch {
-          set({ message: 'Não foi possível ler essa pasta.' })
+        } catch (err) {
+          set({ message: isCancelled(err) ? 'Busca cancelada.' : 'Não foi possível ler essa pasta.' })
         } finally {
           set({ busy: null })
         }
@@ -150,16 +182,15 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
         try {
           replaceList('full', await sweepwiseApi.fullScan({ roots, months, minBytes }))
         } catch (err) {
-          const cancelled = String(err).includes('cancelled')
-          set({ message: cancelled ? 'Varredura cancelada.' : 'A varredura parou por um erro.' })
+          set({ message: isCancelled(err) ? 'Varredura cancelada.' : 'A varredura parou por um erro.' })
         } finally {
           stopListening()
           set({ busy: null, progress: null })
         }
       },
 
-      cancelFullScan: async () => {
-        await sweepwiseApi.cancelFullScan()
+      cancelScan: async () => {
+        await sweepwiseApi.cancelScan()
       },
 
       clean: async () => {
@@ -168,24 +199,13 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
         set({ busy: 'clean' })
         try {
           const results = await sweepwiseApi.clean(items.map((i) => i.id))
-          const done = items.filter((i) => results.some((r) => r.id === i.id && r.ok))
-          const freed = results.reduce((sum, r) => sum + r.freedBytes, 0)
-          const failed = results.reduce((sum, r) => sum + r.failed, 0)
-          // Some da lista o que foi limpo e tudo que estava dentro de uma pasta limpa.
-          // Item limpo pela metade (algum arquivo em uso) fica, com o tamanho que sobrou.
-          const update = (list: ScanItem[]) =>
-            list
-              .filter((i) => !done.some((d) => d.id === i.id || (d.kind !== 'cache' && isInsidePath(i.path, d.path))))
-              .map((i) => {
-                const r = results.find((x) => x.id === i.id)
-                return r ? { ...i, sizeBytes: Math.max(0, i.sizeBytes - r.freedBytes) } : i
-              })
+          // Some o que foi limpo e o que estava dentro; o resto fica com o
+          // tamanho certo (ver afterClean em shared/rules.ts).
+          const update = (list: ScanItem[]) => afterClean(list, items, results)
           set((s) => ({
             lists: { cache: update(s.lists.cache), stale: update(s.lists.stale), full: update(s.lists.full) },
             selected: [],
-            message:
-              `${formatBytes(freed)} foram para a Lixeira.` +
-              (failed > 0 ? ` ${failed} arquivo(s) estavam em uso e ficaram.` : '')
+            message: cleanMessage(results)
           }))
         } catch {
           set({ message: 'Algo deu errado na limpeza.' })

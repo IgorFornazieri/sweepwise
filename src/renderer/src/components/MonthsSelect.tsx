@@ -1,8 +1,9 @@
 // Seletor "Parada há mais de...", usado nas telas de pastas paradas e de varredura completa.
 import { MenuItem, TextField } from '@mui/material'
+import { MONTH_OPTIONS } from '../../../shared/rules'
 import { useSweepwise } from '../store'
 
-const MONTH_OPTIONS = [3, 6, 12, 24]
+// As opções vêm de shared/rules, porque o processo principal recusa qualquer outra.
 
 export function MonthsSelect({ disabled }: { disabled?: boolean }) {
   const months = useSweepwise((s) => s.months)

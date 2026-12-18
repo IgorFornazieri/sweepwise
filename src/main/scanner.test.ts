@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { measureFolder, scanStale } from './scanner'
+import { normalizePath } from '../shared/rules'
+import { fileActivity, leftoverType, measureFolder, scanStale } from './scanner'
 
 const DAY = 86_400_000
 const NOW = Date.now()
@@ -52,8 +53,36 @@ describe('measureFolder', () => {
 
 describe('scanStale', () => {
   it('acha só a pasta em que nada mudou no período', async () => {
-    const items = await scanStale(root, 6, sys, NOW)
+    const items = await scanStale(root, 6, sys, { now: NOW })
     expect(items.map((i) => i.label)).toEqual(['projeto-velho'])
     expect(items[0].sizeBytes).toBe(500)
+  })
+})
+
+describe('scanStale: casos da revisão', () => {
+  it('deixa de fora os caches do catálogo (#11)', async () => {
+    const cachePaths = new Set([normalizePath(join(root, 'projeto-velho'))])
+    const items = await scanStale(root, 6, sys, { now: NOW, cachePaths })
+    expect(items).toEqual([])
+  })
+
+  it('para quando é cancelada (#16)', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    await expect(scanStale(root, 6, sys, { now: NOW, signal: controller.signal })).rejects.toThrow('cancelled')
+  })
+})
+
+describe('leftoverType', () => {
+  it('node_modules só conta com package.json ao lado', () => {
+    expect(leftoverType('node_modules', new Set(['package.json']))).toBe('node_modules')
+    expect(leftoverType('node_modules', new Set(['plugin.xml']))).toBeNull()
+  })
+})
+
+describe('fileActivity', () => {
+  it('usa a data de criação quando ela é mais nova (programa recém-instalado)', () => {
+    expect(fileActivity({ mtimeMs: 100, birthtimeMs: 5000 }, true)).toBe(5000)
+    expect(fileActivity({ mtimeMs: 9000, birthtimeMs: 5000 }, true)).toBe(9000)
   })
 })

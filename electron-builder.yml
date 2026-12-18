@@ -15,7 +15,9 @@ win:
 nsis:
   oneClick: false
   perMachine: false
-  allowToChangeInstallationDirectory: true
+  # A pasta de instalação é fixa: o desinstalador apaga a pasta inteira,
+  # e numa pasta escolhida pela pessoa isso levaria junto os arquivos dela.
+  allowToChangeInstallationDirectory: false
   createDesktopShortcut: true
   shortcutName: Sweepwise
   artifactName: Sweepwise-Setup-${version}.${ext}

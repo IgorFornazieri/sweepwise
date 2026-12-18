@@ -135,7 +135,7 @@ export function Metric({ label, value, color }: { label: string; value: string; 
 
 /** Resumo do que foi encontrado: total grande, quanto é de cada selo e "marcar os seguros". */
 export function ResultsSummary({ items }: { items: ScanItem[] }) {
-  const setChecked = useSweepwise((s) => s.setChecked)
+  const selectOnly = useSweepwise((s) => s.selectOnly)
   // withoutNested: uma pasta e algo dentro dela contam uma vez só.
   const total = totalSize(withoutNested(items))
   const sum = (s: Safety) => totalSize(withoutNested(items.filter((i) => i.safety === s)))
@@ -193,7 +193,7 @@ export function ResultsSummary({ items }: { items: ScanItem[] }) {
 
       {safeIds.length > 0 && (
         <Box sx={{ mt: 3, display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-          <Button variant="contained" startIcon={<ShieldIcon />} onClick={() => setChecked(safeIds, true)}>
+          <Button variant="contained" startIcon={<ShieldIcon />} onClick={() => selectOnly(safeIds)}>
             Marcar só os seguros ({formatBytes(sum('safe'))})
           </Button>
           <Typography sx={{ fontSize: 13, color: ui.muted }}>

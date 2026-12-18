@@ -116,7 +116,14 @@ export function SummaryBar() {
           {bySafety('decide').length > 0 && (
             <Typography sx={{ mt: 2, p: 1.5, borderRadius: '10px', fontSize: 14, bgcolor: alpha(ui.lilac, 0.08), border: `1px solid ${alpha(ui.lilac, 0.2)}` }}>
               {bySafety('decide').length} item(ns) marcados como "Você decide": pastas e arquivos pessoais. Confira se
-              não tem nada importante.
+              não tem nada importante:
+              <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5, maxHeight: 132, overflowY: 'auto' }}>
+                {bySafety('decide').map((i) => (
+                  <Box component="li" key={i.id} title={i.path} sx={{ fontSize: 13, overflowWrap: 'anywhere' }}>
+                    <b>{i.label}</b> <Box component="span" sx={{ color: ui.muted }}>({formatBytes(i.sizeBytes)})</Box>
+                  </Box>
+                ))}
+              </Box>
             </Typography>
           )}
           {bySafety('caution').length > 0 && (

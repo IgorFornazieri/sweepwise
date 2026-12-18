@@ -42,9 +42,11 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'sweepwise-full-'))
   // Projeto parado com node_modules: o resto aparece, e a pasta também
   await file(join(root, 'Projetos', 'parado', 'index.js'), 500, 400)
+  await file(join(root, 'Projetos', 'parado', 'package.json'), 10, 400)
   await file(join(root, 'Projetos', 'parado', 'node_modules', 'lib', 'a.js'), 3000, 400)
   // Projeto ativo: nem ele nem o node_modules dele aparecem
   await file(join(root, 'Projetos', 'ativo', 'index.js'), 500, 1)
+  await file(join(root, 'Projetos', 'ativo', 'package.json'), 10, 400)
   await file(join(root, 'Projetos', 'ativo', 'node_modules', 'lib', 'a.js'), 3000, 400)
   // Pasta grande parada com subpastas: aparece só ela, não as de dentro
   await file(join(root, 'Fotos2019', 'jan', 'a.jpg'), 2000, 500)

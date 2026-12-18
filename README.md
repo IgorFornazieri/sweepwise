@@ -21,9 +21,12 @@ Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Disco
 - **Pastas paradas:** você escolhe uma pasta (Projetos, Downloads...) e um tempo (3 meses a 2 anos); o app lista as subpastas em que nenhum arquivo mudou nesse período.
 - **Seguro por padrão:**
   - tudo vai para a Lixeira, então dá para desfazer;
-  - raiz do disco, Windows, Arquivos de Programas e as pastas principais do usuário são bloqueados; a varredura nem entra no Windows, em Arquivos de Programas, no AppData (fora do catálogo) e nas bibliotecas da Steam;
+  - nunca são limpos: a raiz do disco, o Windows, os Arquivos de Programas, o OneDrive, os programas instalados (lidos do registro do Windows) e as pastas pessoais (Documentos, Imagens, Vídeos, Músicas, Área de Trabalho, Downloads), mesmo se foram movidas para outro disco. A pasta que contém uma dessas também não;
+  - a varredura nem entra no AppData (fora do catálogo), nas bibliotecas de jogos (Steam, Epic...) e nas extensões de editores; a pasta de cima de algo que foi pulado nunca vira sugestão, para não levar junto o que não foi olhado;
+  - `node_modules` só vira sugestão com `package.json` ao lado, e quem decide se o projeto está parado é a raiz dele (a pasta com `.git`);
+  - logo antes de limpar, cada pasta é medida de novo: se apareceu um arquivo depois da busca, ela não é limpa;
   - se uma pasta e algo dentro dela forem marcados, só a pasta é enviada (o total não conta o mesmo espaço duas vezes);
-  - o processo principal só aceita limpar caminhos que apareceram numa varredura, nunca um caminho qualquer vindo da tela;
+  - o processo principal só aceita limpar caminhos que apareceram numa varredura e só procura pastas paradas numa pasta escolhida na janela do Windows, nunca um caminho qualquer vindo da tela. Essas travas têm testes próprios (`cleanPlan.test.ts`);
   - a tela roda isolada do Node.js (`contextIsolation`, `sandbox`) e só enxerga as funções expostas pelo preload.
 
 ## Tecnologias

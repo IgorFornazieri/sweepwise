@@ -1,5 +1,9 @@
 // Regras puras: só recebem dados e devolvem resposta, sem tocar no disco.
 // Por isso são fáceis de testar (ver rules.test.ts).
+import type { CleanResult, ScanItem } from './types'
+
+/** Os prazos que a tela oferece. O processo principal recusa qualquer outro. */
+export const MONTH_OPTIONS = [3, 6, 12, 24]
 
 const MS_PER_DAY = 86_400_000
 
@@ -44,7 +48,9 @@ export function normalizePath(p: string): string {
 }
 
 function isInside(child: string, parent: string): boolean {
-  return child === parent || child.startsWith(parent + '\\')
+  if (child === parent) return true
+  // A raiz de um disco ("c:\\") já termina com a barra.
+  return child.startsWith(parent.endsWith('\\') ? parent : parent + '\\')
 }
 
 /** O caminho `child` é igual a `parent` ou fica dentro dele? */
@@ -71,23 +77,64 @@ export interface SystemFolders {
   windows: string
   programFiles: string[]
   userProfile: string
+  /**
+   * Pastas pessoais no lugar real, mesmo se foram movidas para outro disco ou
+   * para o OneDrive (Documentos, Imagens, Vídeos, Músicas...).
+   */
+  userFolders?: string[]
+  /** OneDrive e pastas de programas instalados (lidas do registro do Windows). */
+  noTouch?: string[]
 }
 
 /**
  * Pastas que o app NUNCA pode mandar para a Lixeira, mesmo que alguém peça:
- * raiz de um disco, o Windows, os Arquivos de Programas e as pastas
- * principais do usuário (o perfil, Documentos, Área de Trabalho, Downloads).
+ * - a raiz de um disco, C:\Users e o perfil de cada usuário;
+ * - qualquer coisa dentro do Windows, dos Arquivos de Programas, do OneDrive
+ *   ou de um programa instalado, e as pastas que contêm um desses;
+ * - as pastas principais do usuário (perfil, Documentos, Área de Trabalho,
+ *   Downloads, Imagens, Vídeos, Músicas, AppData) e as pastas que contêm uma delas.
  */
 export function isProtectedPath(path: string, sys: SystemFolders): boolean {
   const p = normalizePath(path)
   if (/^[a-z]:\\?$/.test(p)) return true
   // C:\Users e a pasta de perfil de cada usuário (C:\Users\Fulano)
   if (/^[a-z]:\\users(\\[^\\]+)?$/.test(p)) return true
-  if (isInside(p, normalizePath(sys.windows))) return true
-  if (sys.programFiles.some((pf) => isInside(p, normalizePath(pf)))) return true
+
+  const noTouch = [sys.windows, ...sys.programFiles, ...(sys.noTouch ?? [])].filter(Boolean).map(normalizePath)
+  if (noTouch.some((x) => isInside(p, x) || isInside(x, p))) return true
+
   const home = normalizePath(sys.userProfile)
-  const mainUserFolders = ['', '\\documents', '\\desktop', '\\downloads', '\\appdata', '\\appdata\\local', '\\appdata\\roaming']
-  return mainUserFolders.some((f) => p === home + f)
+  const defaults = home
+    ? ['', '\\documents', '\\desktop', '\\downloads', '\\pictures', '\\videos', '\\music', '\\appdata', '\\appdata\\local', '\\appdata\\roaming'].map((f) => home + f)
+    : []
+  const keep = [...defaults, ...(sys.userFolders ?? []).filter(Boolean).map(normalizePath)]
+  return keep.some((k) => isInside(k, p))
+}
+
+/**
+ * Atualiza uma lista depois de uma limpeza:
+ * - some o que foi limpo por completo e o que estava dentro dele;
+ * - o que foi limpo pela metade fica, com o tamanho que sobrou;
+ * - uma pasta que contém algo limpo perde o tamanho liberado
+ *   (ex.: limpar p\\node_modules desconta da pasta p).
+ */
+export function afterClean(list: ScanItem[], cleaned: ScanItem[], results: CleanResult[]): ScanItem[] {
+  return list.flatMap((item) => {
+    let size = item.sizeBytes
+    for (const c of cleaned) {
+      const r = results.find((x) => x.id === c.id)
+      if (!r) continue
+      if (item.id === c.id) {
+        if (r.ok) return []
+        size -= r.freedBytes
+      } else if (isInsidePath(item.path, c.path)) {
+        if (r.ok) return []
+      } else if (isInsidePath(c.path, item.path)) {
+        size -= r.freedBytes
+      }
+    }
+    return [size === item.sizeBytes ? item : { ...item, sizeBytes: Math.max(0, size) }]
+  })
 }
 
 export function totalSize(items: { sizeBytes: number }[]): number {

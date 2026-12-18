@@ -1,6 +1,7 @@
 // Testes das regras puras. "describe" agrupa, "it" é um caso, "expect" confere.
 import { describe, expect, it } from 'vitest'
-import { describeAge, formatBytes, isInsidePath, isProtectedPath, isStale, normalizePath, totalSize, withoutNested } from './rules'
+import type { CleanResult, ScanItem } from './types'
+import { afterClean, describeAge, formatBytes, isInsidePath, isProtectedPath, isStale, normalizePath, totalSize, withoutNested } from './rules'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 1)
@@ -75,5 +76,66 @@ describe('withoutNested', () => {
     const items = [{ path: 'D:\\proj\\velho\\node_modules' }, { path: 'D:\\proj\\velho' }, { path: 'D:\\proj\\velhoX' }]
     expect(withoutNested(items).map((i) => i.path)).toEqual(['D:\\proj\\velho', 'D:\\proj\\velhoX'])
     expect(isInsidePath('D:\\proj\\velhoX', 'D:\\proj\\velho')).toBe(false)
+  })
+})
+
+describe('isProtectedPath: pastas pessoais e programas (#2, #14)', () => {
+  const ana = {
+    windows: 'C:\\Windows',
+    programFiles: [],
+    userProfile: 'C:\\Users\\ana',
+    userFolders: ['D:\\Fotos da Ana', 'C:\\Users\\ana\\OneDrive\\Documentos'],
+    noTouch: ['C:\\Users\\ana\\OneDrive', 'D:\\Epic Games\\JogoX']
+  }
+
+  it('protege Imagens, Vídeos e Músicas no lugar padrão', () => {
+    for (const f of ['Pictures', 'Videos', 'Music']) expect(isProtectedPath(`C:\\Users\\ana\\${f}`, ana)).toBe(true)
+  })
+
+  it('protege pastas pessoais movidas e a pasta que as contém', () => {
+    expect(isProtectedPath('D:\\Fotos da Ana', ana)).toBe(true)
+    expect(isProtectedPath('D:\\Fotos da Ana\\2019', ana)).toBe(false)
+  })
+
+  it('não mexe em nada do OneDrive', () => {
+    expect(isProtectedPath('C:\\Users\\ana\\OneDrive', ana)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\ana\\OneDrive\\Documentos', ana)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\ana\\OneDrive\\qualquer\\coisa', ana)).toBe(true)
+  })
+
+  it('protege um programa instalado, o que tem dentro e a pasta de cima', () => {
+    expect(isProtectedPath('D:\\Epic Games\\JogoX', ana)).toBe(true)
+    expect(isProtectedPath('D:\\Epic Games\\JogoX\\Saved', ana)).toBe(true)
+    expect(isProtectedPath('D:\\Epic Games', ana)).toBe(true)
+    expect(isProtectedPath('D:\\Epic Games Velho', ana)).toBe(false)
+  })
+
+  it('isInsidePath entende a raiz de um disco', () => {
+    expect(isInsidePath('C:\\Users\\ana', 'C:\\')).toBe(true)
+    expect(isInsidePath('D:\\x', 'C:\\')).toBe(false)
+  })
+})
+
+describe('afterClean (#9)', () => {
+  const it_ = (path: string, sizeBytes: number, kind: ScanItem['kind'] = 'stale'): ScanItem => ({
+    id: path, kind, label: path, path, sizeBytes, fileCount: 1, lastModified: 0, safety: 'decide', whatIs: '', ifDeleted: ''
+  })
+  const ok = (id: string, freedBytes: number): CleanResult => ({ id, ok: true, trashed: 1, failed: 0, freedBytes })
+
+  it('desconta da pasta de cima o que foi limpo dentro dela', () => {
+    const nm = it_('D:\\p\\node_modules', 3000, 'leftover')
+    const list = afterClean([nm, it_('D:\\p', 3500)], [nm], [ok(nm.id, 3000)])
+    expect(list.map((i) => [i.path, i.sizeBytes])).toEqual([['D:\\p', 500]])
+  })
+
+  it('tira o que estava dentro de uma pasta limpa', () => {
+    const p = it_('D:\\p', 3500)
+    expect(afterClean([p, it_('D:\\p\\node_modules', 3000, 'leftover')], [p], [ok(p.id, 3500)])).toEqual([])
+  })
+
+  it('item limpo pela metade fica com o que sobrou', () => {
+    const c = it_('C:\\cache', 1000, 'cache')
+    const [left] = afterClean([c], [c], [{ id: c.id, ok: false, trashed: 1, failed: 1, freedBytes: 400 }])
+    expect(left.sizeBytes).toBe(600)
   })
 })

@@ -9,7 +9,7 @@ const api: SweepwiseApi = {
   scanStale: (folder, months) => ipcRenderer.invoke('scan:stale', folder, months),
   listDrives: () => ipcRenderer.invoke('drives:list'),
   fullScan: (options) => ipcRenderer.invoke('fullscan:start', options),
-  cancelFullScan: () => ipcRenderer.invoke('fullscan:cancel'),
+  cancelScan: () => ipcRenderer.invoke('scan:cancel'),
   // "invoke" é pergunta e resposta; o andamento é o contrário: o processo
   // principal manda mensagens sozinho, e a tela fica ouvindo.
   onFullScanProgress: (callback) => {

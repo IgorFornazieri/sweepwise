@@ -132,7 +132,11 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
       return folder
     },
     async scanStale(_folder, months) {
-      await wait(delayMs)
+      cancelled = false
+      for (let i = 0; i < 4; i++) {
+        await wait(delayMs / 4)
+        if (cancelled) throw new Error('cancelled')
+      }
       return staleList.filter((i) => isStale(i.lastModified, now, months)).sort((a, b) => b.sizeBytes - a.sizeBytes)
     },
     async listDrives() {
@@ -162,7 +166,7 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
         (i) => options.roots.some((r) => i.path.startsWith(r)) && (i.kind !== 'stale' || i.sizeBytes >= options.minBytes)
       )
     },
-    async cancelFullScan() {
+    async cancelScan() {
       cancelled = true
     },
     onFullScanProgress(callback) {

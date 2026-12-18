@@ -174,7 +174,7 @@ ul.plain li{margin-bottom:8px}
     </div>
     <ul class="plain">
       <li><b>Lixeira, nunca apagar de vez.</b> A limpeza usa <code>shell.trashItem</code> do Electron; tudo pode ser restaurado. (<code>src/main/cleaner.ts</code>)</li>
-      <li><b>Pastas proibidas.</b> Raiz do disco, Windows, Arquivos de Programas e as pastas principais do usuário são recusadas pela função <code>isProtectedPath</code>, que tem testes próprios. (<code>src/shared/rules.ts</code>)</li>
+      <li><b>Pastas proibidas.</b> Raiz do disco, Windows, Arquivos de Programas, OneDrive, programas instalados (lidos do registro) e as pastas pessoais, mesmo movidas para outro disco, são recusados pela função <code>isProtectedPath</code>, que tem testes próprios. Logo antes de limpar, <code>changeGuard.ts</code> mede cada pasta de novo e recusa se algo mudou depois da busca. (<code>src/shared/rules.ts</code>)</li>
       <li><b>Só o que foi encontrado.</b> O processo principal guarda o resultado de cada varredura e só limpa itens dessa lista. Se a tela mandar um caminho qualquer, ele é ignorado. (<code>src/main/ipc.ts</code>)</li>
       <li><b>Tela isolada.</b> Com <code>contextIsolation</code> e <code>sandbox</code>, a tela não tem Node.js; ela só enxerga as funções que o preload expõe. (<code>src/main/index.ts</code>)</li>
     </ul>

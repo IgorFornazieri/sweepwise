@@ -54,7 +54,7 @@ export function FullScanPanel() {
   const toggleRoot = useSweepwise((s) => s.toggleRoot)
   const setMinBytes = useSweepwise((s) => s.setMinBytes)
   const start = useSweepwise((s) => s.startFullScan)
-  const cancel = useSweepwise((s) => s.cancelFullScan)
+  const cancel = useSweepwise((s) => s.cancelScan)
 
   const running = busy === 'full'
 
@@ -63,7 +63,7 @@ export function FullScanPanel() {
       <PageHeader
         overline="Varredura completa"
         title="Tudo o que dá para limpar num só lugar"
-        description="Passa pelos discos inteiros e encontra caches, restos de projetos, downloads antigos e pastas paradas. Pastas do Windows, programas instalados e jogos da Steam ficam de fora."
+        description="Passa pelos discos inteiros e encontra caches, restos de projetos, downloads antigos e pastas paradas. Ficam de fora as pastas do Windows, os programas instalados (pela lista do Windows), os jogos das lojas e o OneDrive. Programas copiados sem instalador podem aparecer: confira antes de limpar."
       />
 
       {/* Configuração: discos e filtros */}
