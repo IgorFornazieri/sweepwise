@@ -1,4 +1,6 @@
-# Sweepwise 🧹
+<img src="build/icon.svg" width="88" alt="Ícone do Sweepwise">
+
+# Sweepwise
 
 Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Discord, CapCut, shaders de jogos, npm...), **restos de projetos parados**, **downloads antigos** e **pastas paradas** há meses. Cada sugestão diz **o que é e o que acontece se você apagar**, e o que você escolher vai para a **Lixeira**. Nada é apagado de vez.
 
