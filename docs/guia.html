@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guia do Faxina</title>
-<meta name="claude:search" content="Guia explicativo do projeto Faxina, um limpador de disco feito com Electron, React, Vite, MUI, Zustand e Vitest. Um diagrama interativo mostra, passo a passo, o caminho de um clique pela tela, pela ponte e pelo processo principal até o disco. Abaixo, cada tecnologia é explicada e comparada com o equivalente no mundo Angular.">
+<title>Guia do Sweepwise</title>
+<meta name="claude:search" content="Guia explicativo do projeto Sweepwise, um limpador de disco feito com Electron, React, Vite, MUI, Zustand e Vitest. Um diagrama interativo mostra, passo a passo, o caminho de um clique pela tela, pela ponte e pelo processo principal até o disco. Abaixo, cada tecnologia é explicada e comparada com o equivalente no mundo Angular.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
 <style>
@@ -86,7 +86,7 @@ ul.plain li{margin-bottom:8px}
 
 <header class="band">
   <div class="wrap">
-    <h1>Guia do Faxina</h1>
+    <h1>Guia do Sweepwise</h1>
     <p class="lead">O que cada peça do projeto faz, por que está ali e com o que ela se parece no mundo Angular que você já conhece. Comece pelo diagrama: ele segue um clique da tela até o disco e de volta.</p>
     <nav class="scroll" aria-label="Seções">
       <a href="#caminho">O caminho de um clique</a>
@@ -132,7 +132,7 @@ ul.plain li{margin-bottom:8px}
           <g class="node" id="n-store"><rect x="120" y="180" width="170" height="52"/><text x="205" y="203">Store</text><text class="sub" x="205" y="220">Zustand · store.ts</text></g>
           <g class="node" id="n-api"><rect x="40" y="288" width="150" height="52"/><text x="115" y="311">api.ts</text><text class="sub" x="115" y="328">escolhe a fonte</text></g>
           <g class="node" id="n-demo"><rect x="40" y="388" width="150" height="52"/><text x="115" y="411">demoApi.ts</text><text class="sub" x="115" y="428">dados de exemplo</text></g>
-          <g class="node" id="n-pre"><rect x="410" y="282" width="100" height="72"/><text x="460" y="310">preload</text><text class="sub" x="460" y="328">window.</text><text class="sub" x="460" y="342">faxina</text></g>
+          <g class="node" id="n-pre"><rect x="410" y="282" width="100" height="72"/><text x="460" y="310">preload</text><text class="sub" x="460" y="328">window.</text><text class="sub" x="460" y="342">sweepwise</text></g>
           <g class="node" id="n-ipc"><rect x="570" y="284" width="140" height="70"/><text x="640" y="310">ipc.ts</text><text class="sub" x="640" y="327">ipcMain.handle</text><text class="sub" x="640" y="342">lista de permitidos</text></g>
           <g class="node" id="n-scan"><rect x="570" y="182" width="140" height="52"/><text x="640" y="205">scanner.ts</text><text class="sub" x="640" y="222">mede as pastas</text></g>
           <g class="node" id="n-disk"><rect x="754" y="182" width="120" height="52"/><text x="814" y="205">Disco</text><text class="sub" x="814" y="222">fs do Node</text></g>
@@ -204,7 +204,7 @@ ul.plain li{margin-bottom:8px}
       <p>A divisão das pastas segue as três partes do Electron, mais uma pasta <code>shared</code> com o que os dois lados usam: os tipos e as regras puras.</p>
       <p>Os arquivos <code>.test.ts</code> ficam ao lado do código que eles testam.</p>
     </div>
-<pre class="tree"><code>faxina/
+<pre class="tree"><code>sweepwise/
 ├─ src/
 │  ├─ main/            processo principal (Node.js)
 │  │  ├─ index.ts      cria a janela
@@ -214,7 +214,7 @@ ul.plain li{margin-bottom:8px}
 │  │  ├─ fullScan.ts   varredura completa dos discos
 │  │  ├─ drives.ts     lista C:, D:... com espaço livre
 │  │  └─ cacheLocations.ts  acha no PC os caches do catálogo
-│  ├─ preload/index.ts ponte: cria window.faxina
+│  ├─ preload/index.ts ponte: cria window.sweepwise
 │  ├─ renderer/        a tela (React)
 │  │  ├─ index.html
 │  │  └─ src/  App.tsx, store.ts, api.ts, demoApi.ts,
@@ -250,7 +250,7 @@ ul.plain li{margin-bottom:8px}
       <p>Uma versão de 30 segundos, com as decisões que mostram maturidade técnica. Adapte com suas palavras.</p>
     </div>
     <div class="pitch">
-      <p>"Fiz o Faxina, um limpador de disco para Windows em Electron com React, TypeScript, MUI e Zustand. Separei bem os processos: a tela não tem acesso ao Node, só a uma API tipada exposta pelo preload, e o processo principal só limpa o que apareceu numa varredura, sempre mandando para a Lixeira. A varredura completa percorre os discos inteiros, manda o andamento para a tela por IPC e pode ser cancelada com um AbortController. Cada sugestão diz o que acontece se apagar."</p>
+      <p>"Fiz o Sweepwise, um limpador de disco para Windows em Electron com React, TypeScript, MUI e Zustand. Separei bem os processos: a tela não tem acesso ao Node, só a uma API tipada exposta pelo preload, e o processo principal só limpa o que apareceu numa varredura, sempre mandando para a Lixeira. A varredura completa percorre os discos inteiros, manda o andamento para a tela por IPC e pode ser cancelada com um AbortController. Cada sugestão diz o que acontece se apagar."</p>
       <p>"A mesma interface TypeScript tem uma implementação de demonstração, então a tela também roda no navegador e está publicada no GitHub Pages. As regras de segurança, a limpeza e a store têm testes no Vitest, que rodam no GitHub Actions a cada push."</p>
     </div>
   </div>
@@ -260,19 +260,19 @@ ul.plain li{margin-bottom:8px}
 {
 const steps = [
   {k:'Passo 1 · Clique', t:'Você clica no botão', f:'src/renderer/src/components/CachePanel.tsx', d:'O botão é um componente pronto do MUI. O <code>onClick</code> chama uma função que mora na store, não no componente.', c:'&lt;Button variant="contained" onClick={scan}&gt;\n  Procurar caches\n&lt;/Button&gt;', n:['n-btn'], a:['a1']},
-  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "scan". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'scan' })\n  replaceList('cache', await faxinaApi.scanCaches())\n  ...", n:['n-store'], a:['a2']},
-  {k:'Passo 3 · API', t:'api.ts decide de onde vêm os dados', f:'src/renderer/src/api.ts', d:'Dentro do Electron existe <code>window.faxina</code>, criado pelo preload. Então o pedido segue para a ponte.', dw:'No navegador não existe <code>window.faxina</code>. O api.ts usa o demoApi, que devolve dados de exemplo com a mesma interface. A tela nem percebe a diferença, e a viagem termina aqui: a resposta volta direto para a store (passo 7).', c:'export const isDemo = !window.faxina\nexport const api = isDemo ? createDemoApi() : window.faxina', n:['n-api'], a:['a3'], aw:['a3d'], nw:['n-api','n-demo']},
+  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "scan". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'scan' })\n  replaceList('cache', await sweepwiseApi.scanCaches())\n  ...", n:['n-store'], a:['a2']},
+  {k:'Passo 3 · API', t:'api.ts decide de onde vêm os dados', f:'src/renderer/src/api.ts', d:'Dentro do Electron existe <code>window.sweepwise</code>, criado pelo preload. Então o pedido segue para a ponte.', dw:'No navegador não existe <code>window.sweepwise</code>. O api.ts usa o demoApi, que devolve dados de exemplo com a mesma interface. A tela nem percebe a diferença, e a viagem termina aqui: a resposta volta direto para a store (passo 7).', c:'export const isDemo = !window.sweepwise\nexport const api = isDemo ? createDemoApi() : window.sweepwise', n:['n-api'], a:['a3'], aw:['a3d'], nw:['n-api','n-demo']},
   {k:'Passo 4 · Ponte', t:'O preload atravessa a fronteira', f:'src/preload/index.ts', d:'A tela não pode falar com o Node. O preload manda uma mensagem com um nome, <code>scan:caches</code>, pelo IPC (comunicação entre processos) e espera a resposta, como uma chamada HTTP só que dentro do próprio PC.', c:"scanCaches: () =>\n  ipcRenderer.invoke('scan:caches')", n:['n-pre'], a:['a4'], web:false},
   {k:'Passo 5 · Processo principal', t:'ipc.ts recebe o pedido', f:'src/main/ipc.ts', d:'O processo principal registrou um "ouvinte" para cada nome de mensagem. Ele chama a função de varredura com a lista de caches conhecidos do Windows.', c:"ipcMain.handle('scan:caches', async () =>\n  remember(await scanCaches(knownCaches())))", n:['n-ipc'], a:['a5'], web:false},
   {k:'Passo 6 · Disco', t:'O Node lê o disco de verdade', f:'src/main/scanner.ts', d:'<code>measureFolder</code> percorre cada pasta com <code>readdir</code> e <code>lstat</code> do Node, somando tamanhos e guardando a data do arquivo mais novo. Oito "trabalhadores" leem pastas ao mesmo tempo, e atalhos são ignorados para não entrar em loop.', c:'const info = await lstat(full)\nif (info.isSymbolicLink()) continue\nif (info.isDirectory()) pending.push(full)\nelse stats.sizeBytes += info.size', n:['n-scan','n-disk'], a:['a6'], web:false},
   {k:'Passo 7 · Volta', t:'A resposta faz o caminho de volta', f:'src/main/ipc.ts → src/renderer/src/store.ts', d:'O processo principal guarda os itens encontrados na "lista de permitidos" (só eles poderão ser limpos) e devolve a lista. Ela atravessa o preload e chega à store, que grava com <code>set</code>.', dw:'O demoApi devolve os dados de exemplo depois de uma pequena espera, e a store grava com <code>set</code>, igualzinho ao app de verdade.', c:"set({ lists: { ...s.lists, cache: items } })", n:['n-ipc','n-pre','n-api','n-store'], a:['a7'], nw:['n-demo','n-api','n-store'], aw:['a3d','a7']},
-  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/ItemList.tsx', d:'O componente da aba lê <code>lists.cache</code> da store com um seletor. Como esse valor mudou, só ele se redesenha e mostra os itens com tamanho e barrinha.', c:'const items = useFaxina((s) => s.lists.cache)', n:['n-list','n-store'], a:['a8']}
+  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/ItemList.tsx', d:'O componente da aba lê <code>lists.cache</code> da store com um seletor. Como esse valor mudou, só ele se redesenha e mostra os itens com tamanho e barrinha.', c:'const items = useSweepwise((s) => s.lists.cache)', n:['n-list','n-store'], a:['a8']}
 ];
 const pecas = [
   {n:'Electron', tag:'Programa de desktop feito com tecnologia web', d:'Junta um Chromium, que desenha a tela, e um Node.js, que acessa o computador. VS Code, Discord e Slack são feitos com ele. Aqui ele cria a janela e é o único que lê e limpa arquivos.', like:'O <b>Ionic/Cordova</b> empacota um site como app de celular. O Electron faz o mesmo para Windows, Mac e Linux.', f:'src/main/index.ts'},
-  {n:'Preload e IPC', tag:'A ponte segura entre a tela e o Node', d:'O preload roda antes da tela e expõe em <code>window.faxina</code> só as funções permitidas. Cada uma vira uma mensagem IPC com nome, respondida no processo principal.', like:'Pense num <b>service Angular chamando uma API REST</b>: a tela pede, o "servidor" (processo principal) responde.', f:'src/preload/index.ts · src/main/ipc.ts'},
+  {n:'Preload e IPC', tag:'A ponte segura entre a tela e o Node', d:'O preload roda antes da tela e expõe em <code>window.sweepwise</code> só as funções permitidas. Cada uma vira uma mensagem IPC com nome, respondida no processo principal.', like:'Pense num <b>service Angular chamando uma API REST</b>: a tela pede, o "servidor" (processo principal) responde.', f:'src/preload/index.ts · src/main/ipc.ts'},
   {n:'Vite', tag:'Compilador e servidor de desenvolvimento', d:'Transforma TypeScript e JSX em JavaScript, recarrega a tela no instante em que você salva e, no build final, junta tudo em poucos arquivos pequenos. O <b>electron-vite</b> roda o Vite três vezes, uma para cada parte do Electron.', like:'É o papel do <b>Angular CLI</b> (<code>ng serve</code> e <code>ng build</code>). O próprio Angular moderno usa Vite por baixo do <code>ng serve</code>.', f:'electron.vite.config.mts · vite.web.config.mts'},
-  {n:'TypeScript compartilhado', tag:'Um contrato só para os dois lados', d:'A interface <code>FaxinaApi</code> em <code>shared/types.ts</code> é implementada pelo preload e pelo demoApi. Se um dos dois ficar diferente, o projeto nem compila.', like:'Igual a ter <b>interfaces de modelo</b> num projeto Angular, só que valendo também do lado "servidor".', f:'src/shared/types.ts'},
+  {n:'TypeScript compartilhado', tag:'Um contrato só para os dois lados', d:'A interface <code>SweepwiseApi</code> em <code>shared/types.ts</code> é implementada pelo preload e pelo demoApi. Se um dos dois ficar diferente, o projeto nem compila.', like:'Igual a ter <b>interfaces de modelo</b> num projeto Angular, só que valendo também do lado "servidor".', f:'src/shared/types.ts'},
   {n:'MUI (Material UI)', tag:'Componentes React prontos', d:'Botões, listas, abas, caixas de diálogo e barras de progresso com o visual Material Design. O estilo vai na prop <code>sx</code> e as cores ficam num tema central.', like:'É o <b>Angular Material</b> do React: mesma ideia, mesmo design do Google.', f:'src/renderer/src/theme.ts · components/'},
   {n:'Zustand', tag:'Estado global, pequeno e direto', d:'Um objeto com os dados (itens, seleção, carregando) e as funções que mudam esses dados. Cada componente lê só o pedaço de que precisa e se redesenha só quando esse pedaço muda.', like:'Faz o trabalho do <b>NgRx</b>, sem actions, reducers e effects separados: estado e ações ficam juntos.', f:'src/renderer/src/store.ts'},
   {n:'Vitest', tag:'Testes automáticos', d:'Roda funções que conferem se o código faz o que deveria, sem abrir o app. Usa o motor do Vite, então entende TypeScript sem configuração. São 20 testes: regras, limpeza com Lixeira falsa, varredura numa pasta temporária, store e componente.', like:'É o <b>Jasmine + Karma</b>, com a mesma sintaxe: <code>describe</code>, <code>it</code>, <code>expect</code>. O <code>vi.fn()</code> é o <code>jasmine.createSpy()</code>.', f:'arquivos *.test.ts · vitest.config.mts'},

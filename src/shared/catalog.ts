@@ -1,4 +1,4 @@
-// Catálogo do que o Faxina sabe reconhecer, com a explicação de cada coisa.
+// Catálogo do que o Sweepwise sabe reconhecer, com a explicação de cada coisa.
 // É só texto e caminhos: não toca no disco. O processo principal usa para
 // procurar; a demonstração usa para mostrar os mesmos textos.
 import type { Safety } from './types'

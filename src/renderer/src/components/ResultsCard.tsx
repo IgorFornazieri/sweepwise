@@ -4,7 +4,7 @@ import { Box, Checkbox, Paper, Typography } from '@mui/material'
 import type { ScanItem } from '../../../shared/types'
 import { formatBytes, totalSize } from '../../../shared/rules'
 import { api, isDemo } from '../api'
-import { useFaxina } from '../store'
+import { useSweepwise } from '../store'
 import { ui } from '../theme'
 import { ItemList } from './ItemList'
 
@@ -15,9 +15,9 @@ interface Props {
 }
 
 export function ResultsCard({ items, title, description }: Props) {
-  const selected = useFaxina((s) => s.selected)
-  const toggle = useFaxina((s) => s.toggle)
-  const setChecked = useFaxina((s) => s.setChecked)
+  const selected = useSweepwise((s) => s.selected)
+  const toggle = useSweepwise((s) => s.toggle)
+  const setChecked = useSweepwise((s) => s.setChecked)
 
   const ids = items.map((i) => i.id)
   const checkedCount = ids.filter((id) => selected.includes(id)).length

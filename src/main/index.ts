@@ -10,7 +10,7 @@ function createWindow(): void {
     height: 760,
     minWidth: 760,
     minHeight: 560,
-    title: 'Faxina',
+    title: 'Sweepwise',
     autoHideMenuBar: true,
     // Janela sem a barra de título padrão: a tela desenha a própria barra,
     // e o Windows só sobrepõe os botões de minimizar/maximizar/fechar.

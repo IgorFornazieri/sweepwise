@@ -9,7 +9,7 @@ import DownloadIcon from '@mui/icons-material/DownloadRounded'
 import { formatBytes, totalSize, withoutNested } from '../../../shared/rules'
 import { APP_NAME } from '../brand'
 import { isDemo } from '../api'
-import { useFaxina, type TabId } from '../store'
+import { useSweepwise, type TabId } from '../store'
 import { ui } from '../theme'
 import { DOWNLOAD_URL } from './DemoBanner'
 import { dragRegion, noDrag } from './ui'
@@ -41,11 +41,11 @@ export function Logo({ size = 34 }: { size?: number }) {
 }
 
 export function Sidebar() {
-  const tab = useFaxina((s) => s.tab)
-  const setTab = useFaxina((s) => s.setTab)
-  const lists = useFaxina((s) => s.lists)
-  const scanned = useFaxina((s) => s.scanned)
-  const drives = useFaxina((s) => s.drives)
+  const tab = useSweepwise((s) => s.tab)
+  const setTab = useSweepwise((s) => s.setTab)
+  const lists = useSweepwise((s) => s.lists)
+  const scanned = useSweepwise((s) => s.scanned)
+  const drives = useSweepwise((s) => s.drives)
 
   return (
     <Box

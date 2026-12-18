@@ -29,6 +29,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/Faxina-Setup-*.exe \
-            --title "Faxina $GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" dist/Sweepwise-Setup-*.exe \
+            --title "Sweepwise $GITHUB_REF_NAME" \
             --notes-file .github/release-notes.md

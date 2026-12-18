@@ -68,7 +68,7 @@ export interface FullScanProgress {
  * No app de verdade quem implementa é o preload (src/preload/index.ts);
  * no modo demonstração é o demoApi (src/renderer/src/demoApi.ts).
  */
-export interface FaxinaApi {
+export interface SweepwiseApi {
   scanCaches(): Promise<ScanItem[]>
   pickFolder(): Promise<string | null>
   scanStale(folder: string, months: number): Promise<ScanItem[]>

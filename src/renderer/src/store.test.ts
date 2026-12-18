@@ -2,10 +2,10 @@
 // Não precisa desenhar tela: chamamos as ações e olhamos o estado.
 import { describe, expect, it } from 'vitest'
 import { createDemoApi } from './demoApi'
-import { createFaxinaStore, selectedItems } from './store'
+import { createSweepwiseStore, selectedItems } from './store'
 
 function setup() {
-  const store = createFaxinaStore(createDemoApi(Date.now(), 0))
+  const store = createSweepwiseStore(createDemoApi(Date.now(), 0))
   return store
 }
 
@@ -90,7 +90,7 @@ describe('store: varredura completa', () => {
   })
 
   it('cancelar avisa e não guarda resultado', async () => {
-    const store = createFaxinaStore(createDemoApi(Date.now(), 30))
+    const store = createSweepwiseStore(createDemoApi(Date.now(), 30))
     await store.getState().loadDrives()
     const running = store.getState().startFullScan()
     await store.getState().cancelFullScan()

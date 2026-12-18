@@ -6,7 +6,7 @@ import InfoIcon from '@mui/icons-material/InfoOutlined'
 import { APP_NAME } from '../brand'
 import { ui } from '../theme'
 
-export const DOWNLOAD_URL = 'https://github.com/IgorFornazieri/faxina/releases/latest'
+export const DOWNLOAD_URL = 'https://github.com/IgorFornazieri/sweepwise/releases/latest'
 
 export function DemoBanner() {
   return (

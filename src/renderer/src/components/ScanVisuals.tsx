@@ -5,7 +5,7 @@ import { Box, Button, Paper, Typography, alpha } from '@mui/material'
 import ShieldIcon from '@mui/icons-material/VerifiedUserRounded'
 import type { ScanItem, Safety } from '../../../shared/types'
 import { formatBytes, totalSize, withoutNested } from '../../../shared/rules'
-import { useFaxina } from '../store'
+import { useSweepwise } from '../store'
 import { ui } from '../theme'
 import { GradientText, SAFETY } from './ui'
 
@@ -18,8 +18,8 @@ export function ScanOrb({ size = 168, children }: { size?: number; children?: Re
         width: size,
         height: size,
         flexShrink: 0,
-        '@keyframes faxinaSpin': { to: { transform: 'rotate(360deg)' } },
-        '@keyframes faxinaPulse': {
+        '@keyframes sweepwiseSpin': { to: { transform: 'rotate(360deg)' } },
+        '@keyframes sweepwisePulse': {
           '0%': { transform: 'scale(0.85)', opacity: 0.55 },
           '100%': { transform: 'scale(1.35)', opacity: 0 }
         }
@@ -34,7 +34,7 @@ export function ScanOrb({ size = 168, children }: { size?: number; children?: Re
             inset: '18%',
             borderRadius: '50%',
             border: `1px solid ${alpha(ui.mint, 0.5)}`,
-            animation: `faxinaPulse 2.4s ease-out ${i * 1.2}s infinite`
+            animation: `sweepwisePulse 2.4s ease-out ${i * 1.2}s infinite`
           }}
         />
       ))}
@@ -49,7 +49,7 @@ export function ScanOrb({ size = 168, children }: { size?: number; children?: Re
           background: `conic-gradient(from 0deg, transparent 0deg, ${alpha(ui.mint, 0.0)} 40deg, ${ui.mint} 200deg, #a3e635 300deg, transparent 300deg)`,
           WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
           mask: 'radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px))',
-          animation: 'faxinaSpin 1.6s linear infinite',
+          animation: 'sweepwiseSpin 1.6s linear infinite',
           filter: `drop-shadow(0 0 8px ${alpha(ui.mint, 0.6)})`
         }}
       />
@@ -135,7 +135,7 @@ export function Metric({ label, value, color }: { label: string; value: string; 
 
 /** Resumo do que foi encontrado: total grande, quanto é de cada selo e "marcar os seguros". */
 export function ResultsSummary({ items }: { items: ScanItem[] }) {
-  const setChecked = useFaxina((s) => s.setChecked)
+  const setChecked = useSweepwise((s) => s.setChecked)
   // withoutNested: uma pasta e algo dentro dela contam uma vez só.
   const total = totalSize(withoutNested(items))
   const sum = (s: Safety) => totalSize(withoutNested(items.filter((i) => i.safety === s)))

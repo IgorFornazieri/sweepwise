@@ -3,16 +3,16 @@ import { Box, Button } from '@mui/material'
 import BoltIcon from '@mui/icons-material/BoltRounded'
 import SearchIcon from '@mui/icons-material/SearchRounded'
 import SparkleIcon from '@mui/icons-material/AutoAwesomeRounded'
-import { useFaxina } from '../store'
+import { useSweepwise } from '../store'
 import { ResultsCard } from './ResultsCard'
 import { ResultsSummary, ScanningCard } from './ScanVisuals'
 import { EmptyState, PageHeader } from './ui'
 
 export function CachePanel() {
-  const scan = useFaxina((s) => s.scanCaches)
-  const busy = useFaxina((s) => s.busy)
-  const items = useFaxina((s) => s.lists.cache)
-  const scanned = useFaxina((s) => s.scanned.cache)
+  const scan = useSweepwise((s) => s.scanCaches)
+  const busy = useSweepwise((s) => s.busy)
+  const items = useSweepwise((s) => s.lists.cache)
+  const scanned = useSweepwise((s) => s.scanned.cache)
 
   return (
     <Box>

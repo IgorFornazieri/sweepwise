@@ -39,7 +39,7 @@ function deps(signal = new AbortController().signal) {
 }
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'faxina-full-'))
+  root = await mkdtemp(join(tmpdir(), 'sweepwise-full-'))
   // Projeto parado com node_modules: o resto aparece, e a pasta também
   await file(join(root, 'Projetos', 'parado', 'index.js'), 500, 400)
   await file(join(root, 'Projetos', 'parado', 'node_modules', 'lib', 'a.js'), 3000, 400)

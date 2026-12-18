@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { Box, Snackbar } from '@mui/material'
 import { isDemo } from './api'
-import { useFaxina } from './store'
+import { useSweepwise } from './store'
 import { ui } from './theme'
 import { Sidebar } from './components/Sidebar'
 import { SummaryBar } from './components/SummaryBar'
@@ -14,10 +14,10 @@ import { DemoBanner } from './components/DemoBanner'
 import { dragRegion } from './components/ui'
 
 export default function App() {
-  const tab = useFaxina((s) => s.tab)
-  const message = useFaxina((s) => s.message)
-  const dismissMessage = useFaxina((s) => s.dismissMessage)
-  const loadDrives = useFaxina((s) => s.loadDrives)
+  const tab = useSweepwise((s) => s.tab)
+  const message = useSweepwise((s) => s.message)
+  const dismissMessage = useSweepwise((s) => s.dismissMessage)
+  const loadDrives = useSweepwise((s) => s.loadDrives)
 
   // Ao abrir, pergunta ao processo principal quais discos existem.
   useEffect(() => {

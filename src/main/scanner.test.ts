@@ -22,7 +22,7 @@ async function dir(path: string, daysAgo: number) {
 
 // beforeAll roda uma vez antes dos testes: monta a pasta de exemplo.
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'faxina-teste-'))
+  root = await mkdtemp(join(tmpdir(), 'sweepwise-teste-'))
   // projeto-velho: nada mudou há 400 dias
   await mkdir(join(root, 'projeto-velho', 'src'), { recursive: true })
   await file(join(root, 'projeto-velho', 'a.txt'), 300, 400)

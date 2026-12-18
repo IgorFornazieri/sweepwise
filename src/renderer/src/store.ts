@@ -1,15 +1,15 @@
 // Estado global da tela com Zustand.
-// Qualquer componente lê daqui com useFaxina((s) => s.algumaCoisa) e só
+// Qualquer componente lê daqui com useSweepwise((s) => s.algumaCoisa) e só
 // redesenha quando aquela "algumaCoisa" muda.
 import { create } from 'zustand'
-import type { DriveInfo, FaxinaApi, FullScanProgress, ScanItem } from '../../shared/types'
+import type { DriveInfo, SweepwiseApi, FullScanProgress, ScanItem } from '../../shared/types'
 import { formatBytes, isInsidePath, withoutNested } from '../../shared/rules'
 import { api } from './api'
 
 /** As três abas da tela. */
 export type TabId = 'cache' | 'stale' | 'full'
 
-export interface FaxinaState {
+export interface SweepwiseState {
   tab: TabId
   /** O resultado da última busca de cada aba. */
   lists: Record<TabId, ScanItem[]>
@@ -44,14 +44,14 @@ export interface FaxinaState {
 }
 
 /** Todos os itens das três abas, sem repetir (o mesmo cache pode estar em duas). */
-export function allItems(s: Pick<FaxinaState, 'lists'>): ScanItem[] {
+export function allItems(s: Pick<SweepwiseState, 'lists'>): ScanItem[] {
   const seen = new Map<string, ScanItem>()
   for (const list of Object.values(s.lists)) for (const item of list) seen.set(item.id, item)
   return [...seen.values()]
 }
 
 /** Itens marcados, sem os que já estão dentro de outro item marcado. */
-export function selectedItems(s: Pick<FaxinaState, 'lists' | 'selected'>): ScanItem[] {
+export function selectedItems(s: Pick<SweepwiseState, 'lists' | 'selected'>): ScanItem[] {
   return withoutNested(allItems(s).filter((i) => s.selected.includes(i.id)))
 }
 
@@ -59,8 +59,8 @@ export function selectedItems(s: Pick<FaxinaState, 'lists' | 'selected'>): ScanI
  * Cria a store recebendo a API. O app usa a API real (ou a demo);
  * os testes passam uma API falsa e conferem o resultado.
  */
-export function createFaxinaStore(faxinaApi: FaxinaApi) {
-  return create<FaxinaState>()((set, get) => {
+export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
+  return create<SweepwiseState>()((set, get) => {
     /** Troca a lista de uma aba e desmarca o que sumiu dela. */
     function replaceList(tab: TabId, items: ScanItem[]) {
       set((s) => {
@@ -104,14 +104,14 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
         }),
 
       pickFolder: async () => {
-        const folder = await faxinaApi.pickFolder()
+        const folder = await sweepwiseApi.pickFolder()
         if (folder) set({ folder })
       },
 
       scanCaches: async () => {
         set({ busy: 'scan' })
         try {
-          replaceList('cache', await faxinaApi.scanCaches())
+          replaceList('cache', await sweepwiseApi.scanCaches())
         } catch {
           set({ message: 'Não foi possível procurar os caches.' })
         } finally {
@@ -124,7 +124,7 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
         if (!folder) return
         set({ busy: 'scan' })
         try {
-          replaceList('stale', await faxinaApi.scanStale(folder, months))
+          replaceList('stale', await sweepwiseApi.scanStale(folder, months))
         } catch {
           set({ message: 'Não foi possível ler essa pasta.' })
         } finally {
@@ -133,7 +133,7 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
       },
 
       loadDrives: async () => {
-        const drives = await faxinaApi.listDrives()
+        const drives = await sweepwiseApi.listDrives()
         // Começa com todos os discos marcados.
         set({ drives, roots: drives.map((d) => d.root) })
       },
@@ -146,9 +146,9 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
         if (roots.length === 0) return
         set({ busy: 'full', progress: null })
         // Enquanto a varredura roda, cada aviso de andamento vai para o estado.
-        const stopListening = faxinaApi.onFullScanProgress((progress) => set({ progress }))
+        const stopListening = sweepwiseApi.onFullScanProgress((progress) => set({ progress }))
         try {
-          replaceList('full', await faxinaApi.fullScan({ roots, months, minBytes }))
+          replaceList('full', await sweepwiseApi.fullScan({ roots, months, minBytes }))
         } catch (err) {
           const cancelled = String(err).includes('cancelled')
           set({ message: cancelled ? 'Varredura cancelada.' : 'A varredura parou por um erro.' })
@@ -159,7 +159,7 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
       },
 
       cancelFullScan: async () => {
-        await faxinaApi.cancelFullScan()
+        await sweepwiseApi.cancelFullScan()
       },
 
       clean: async () => {
@@ -167,7 +167,7 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
         if (items.length === 0) return
         set({ busy: 'clean' })
         try {
-          const results = await faxinaApi.clean(items.map((i) => i.id))
+          const results = await sweepwiseApi.clean(items.map((i) => i.id))
           const done = items.filter((i) => results.some((r) => r.id === i.id && r.ok))
           const freed = results.reduce((sum, r) => sum + r.freedBytes, 0)
           const failed = results.reduce((sum, r) => sum + r.failed, 0)
@@ -200,4 +200,4 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
 }
 
 /** A store que o app usa. */
-export const useFaxina = createFaxinaStore(api)
+export const useSweepwise = createSweepwiseStore(api)

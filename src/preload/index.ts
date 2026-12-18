@@ -1,9 +1,9 @@
 // Preload: roda antes da tela carregar e é a ÚNICA ponte entre a tela e o Node.
-// Ele expõe em window.faxina só estas funções, nada mais.
+// Ele expõe em window.sweepwise só estas funções, nada mais.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { FaxinaApi, FullScanProgress } from '../shared/types'
+import type { SweepwiseApi, FullScanProgress } from '../shared/types'
 
-const api: FaxinaApi = {
+const api: SweepwiseApi = {
   scanCaches: () => ipcRenderer.invoke('scan:caches'),
   pickFolder: () => ipcRenderer.invoke('dialog:pickFolder'),
   scanStale: (folder, months) => ipcRenderer.invoke('scan:stale', folder, months),
@@ -21,4 +21,4 @@ const api: FaxinaApi = {
   showInFolder: (path) => ipcRenderer.invoke('showInFolder', path)
 }
 
-contextBridge.exposeInMainWorld('faxina', api)
+contextBridge.exposeInMainWorld('sweepwise', api)

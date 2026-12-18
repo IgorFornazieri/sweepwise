@@ -3,7 +3,7 @@ import { Box, Button, ButtonBase, Paper, Stack, Typography, alpha } from '@mui/m
 import FolderIcon from '@mui/icons-material/FolderOpenRounded'
 import SearchIcon from '@mui/icons-material/SearchRounded'
 import SparkleIcon from '@mui/icons-material/AutoAwesomeRounded'
-import { useFaxina } from '../store'
+import { useSweepwise } from '../store'
 import { ui } from '../theme'
 import { MonthsSelect } from './MonthsSelect'
 import { ResultsCard } from './ResultsCard'
@@ -11,12 +11,12 @@ import { ResultsSummary, ScanningCard } from './ScanVisuals'
 import { EmptyState, PageHeader } from './ui'
 
 export function StalePanel() {
-  const folder = useFaxina((s) => s.folder)
-  const busy = useFaxina((s) => s.busy)
-  const pickFolder = useFaxina((s) => s.pickFolder)
-  const scan = useFaxina((s) => s.scanStale)
-  const items = useFaxina((s) => s.lists.stale)
-  const scanned = useFaxina((s) => s.scanned.stale)
+  const folder = useSweepwise((s) => s.folder)
+  const busy = useSweepwise((s) => s.busy)
+  const pickFolder = useSweepwise((s) => s.pickFolder)
+  const scan = useSweepwise((s) => s.scanStale)
+  const items = useSweepwise((s) => s.lists.stale)
+  const scanned = useSweepwise((s) => s.scanned.stale)
 
   return (
     <Box>

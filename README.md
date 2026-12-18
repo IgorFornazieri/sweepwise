@@ -1,11 +1,11 @@
-# Faxina 🧹
+# Sweepwise 🧹
 
 Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Discord, CapCut, shaders de jogos, npm...), **restos de projetos parados**, **downloads antigos** e **pastas paradas** há meses. Cada sugestão diz **o que é e o que acontece se você apagar**, e o que você escolher vai para a **Lixeira**. Nada é apagado de vez.
 
-**Baixar para Windows:** [instalador na página de Releases](https://github.com/IgorFornazieri/faxina/releases/latest)  
-**Demonstração no navegador:** https://igorfornazieri.github.io/faxina/ (dados de exemplo, nada é apagado)
+**Baixar para Windows:** [instalador na página de Releases](https://github.com/IgorFornazieri/sweepwise/releases/latest)  
+**Demonstração no navegador:** https://igorfornazieri.github.io/sweepwise/ (dados de exemplo, nada é apagado)
 
-![Tela do Faxina](docs/tela.jpg)
+![Tela do Sweepwise](docs/tela.jpg)
 
 ## O que ele faz
 
@@ -54,7 +54,7 @@ Para lançar uma versão: mude `version` no `package.json`, faça o commit e rod
 ```
 src/
   main/       processo principal (Node.js): janela, varredura, limpeza, IPC
-  preload/    ponte segura que expõe window.faxina para a tela
+  preload/    ponte segura que expõe window.sweepwise para a tela
   renderer/   a tela em React (MUI + Zustand)
   shared/     tipos e regras puras usados pelos dois lados
 ```

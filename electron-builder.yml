@@ -1,7 +1,7 @@
 # electron-builder: empacota o app num instalador .exe (npm run dist:win).
 # O ícone vem de build/icon.png (512x512).
-appId: dev.faxina.app
-productName: Faxina
+appId: dev.sweepwise.app
+productName: Sweepwise
 copyright: Copyright © 2026 Igor Fornazieri
 directories:
   output: dist
@@ -17,5 +17,5 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
-  shortcutName: Faxina
-  artifactName: Faxina-Setup-${version}.${ext}
+  shortcutName: Sweepwise
+  artifactName: Sweepwise-Setup-${version}.${ext}

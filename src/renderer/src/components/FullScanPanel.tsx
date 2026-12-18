@@ -7,7 +7,7 @@ import CheckIcon from '@mui/icons-material/CheckCircleRounded'
 import SparkleIcon from '@mui/icons-material/AutoAwesomeRounded'
 import type { ItemKind } from '../../../shared/types'
 import { formatBytes } from '../../../shared/rules'
-import { useFaxina } from '../store'
+import { useSweepwise } from '../store'
 import { ui } from '../theme'
 import { MonthsSelect } from './MonthsSelect'
 import { ResultsCard } from './ResultsCard'
@@ -44,17 +44,17 @@ function clock(ms: number): string {
 }
 
 export function FullScanPanel() {
-  const drives = useFaxina((s) => s.drives)
-  const roots = useFaxina((s) => s.roots)
-  const minBytes = useFaxina((s) => s.minBytes)
-  const busy = useFaxina((s) => s.busy)
-  const progress = useFaxina((s) => s.progress)
-  const items = useFaxina((s) => s.lists.full)
-  const scanned = useFaxina((s) => s.scanned.full)
-  const toggleRoot = useFaxina((s) => s.toggleRoot)
-  const setMinBytes = useFaxina((s) => s.setMinBytes)
-  const start = useFaxina((s) => s.startFullScan)
-  const cancel = useFaxina((s) => s.cancelFullScan)
+  const drives = useSweepwise((s) => s.drives)
+  const roots = useSweepwise((s) => s.roots)
+  const minBytes = useSweepwise((s) => s.minBytes)
+  const busy = useSweepwise((s) => s.busy)
+  const progress = useSweepwise((s) => s.progress)
+  const items = useSweepwise((s) => s.lists.full)
+  const scanned = useSweepwise((s) => s.scanned.full)
+  const toggleRoot = useSweepwise((s) => s.toggleRoot)
+  const setMinBytes = useSweepwise((s) => s.setMinBytes)
+  const start = useSweepwise((s) => s.startFullScan)
+  const cancel = useSweepwise((s) => s.cancelFullScan)
 
   const running = busy === 'full'
 

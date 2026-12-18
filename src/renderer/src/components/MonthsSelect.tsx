@@ -1,12 +1,12 @@
 // Seletor "Parada há mais de...", usado nas telas de pastas paradas e de varredura completa.
 import { MenuItem, TextField } from '@mui/material'
-import { useFaxina } from '../store'
+import { useSweepwise } from '../store'
 
 const MONTH_OPTIONS = [3, 6, 12, 24]
 
 export function MonthsSelect({ disabled }: { disabled?: boolean }) {
-  const months = useFaxina((s) => s.months)
-  const setMonths = useFaxina((s) => s.setMonths)
+  const months = useSweepwise((s) => s.months)
+  const setMonths = useSweepwise((s) => s.setMonths)
 
   return (
     <TextField

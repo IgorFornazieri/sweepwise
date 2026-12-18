@@ -1,6 +1,6 @@
 // Versão de mentira da API, para o app rodar no navegador (GitHub Pages)
-// sem tocar em disco nenhum. Implementa a mesma interface FaxinaApi.
-import type { CleanResult, FaxinaApi, FullScanProgress, ScanItem } from '../../shared/types'
+// sem tocar em disco nenhum. Implementa a mesma interface SweepwiseApi.
+import type { CleanResult, SweepwiseApi, FullScanProgress, ScanItem } from '../../shared/types'
 import { describeAge, isInsidePath, isStale } from '../../shared/rules'
 import { CACHE_CATALOG, DOWNLOAD_TEXT, LEFTOVER_TEXT, STALE_TEXT, type LeftoverType } from '../../shared/catalog'
 
@@ -9,7 +9,7 @@ const MB = 1024 * 1024
 const GB = 1024 * MB
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export function createDemoApi(now = Date.now(), delayMs = 700): FaxinaApi {
+export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
   const home = 'C:\\Users\\voce'
   const local = `${home}\\AppData\\Local`
   const roaming = `${home}\\AppData\\Roaming`

@@ -1,6 +1,6 @@
 {
-  "name": "faxina",
-  "version": "0.2.0",
+  "name": "sweepwise",
+  "version": "0.3.0",
   "description": "Limpador de disco para Windows: encontra caches e pastas paradas e manda para a Lixeira.",
   "main": "out/main/index.js",
   "author": "Igor Fornazieri",
@@ -41,9 +41,9 @@
     "vitest": "^5.1.2",
     "zustand": "^5.1.0"
   },
-  "homepage": "https://igorfornazieri.github.io/faxina/",
+  "homepage": "https://igorfornazieri.github.io/sweepwise/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/IgorFornazieri/faxina.git"
+    "url": "https://github.com/IgorFornazieri/sweepwise.git"
   }
 }
