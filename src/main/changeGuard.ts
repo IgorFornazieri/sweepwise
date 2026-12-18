@@ -1,5 +1,6 @@
 // Conferência feita logo antes de limpar: o item ainda está como na varredura?
 // Entre a busca e o clique em "Mover para a Lixeira" podem passar horas.
+import { basename, dirname, join } from 'node:path'
 import { fsp } from './fs'
 import type { ScanItem } from '../shared/types'
 import { normalizePath } from '../shared/rules'
@@ -22,8 +23,11 @@ export async function unchangedSinceScan(item: ScanItem): Promise<boolean> {
   try {
     const info = await fsp.lstat(item.path)
     if (info.isSymbolicLink()) return false
+    // Compara com a pasta de cima resolvida: assim nomes curtos do Windows
+    // (C:\\PROGRA~1) não contam como mudança, só o próprio item virar atalho.
     const real = await fsp.realpath(item.path)
-    if (normalizePath(real) !== normalizePath(item.path)) return false
+    const expected = join(await fsp.realpath(dirname(item.path)), basename(item.path))
+    if (normalizePath(real) !== normalizePath(expected)) return false
 
     if (info.isFile()) return fileActivity(info) <= guard.newest + TOLERANCE_MS
 

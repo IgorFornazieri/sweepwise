@@ -1,7 +1,7 @@
 // Transforma o catálogo (src/shared/catalog.ts) nos caches que existem neste PC:
 // troca %LOCALAPPDATA% etc. pelos caminhos reais e expande o "*" (perfis).
 import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { CACHE_CATALOG } from '../shared/catalog'
 import type { FoundCache } from './scanner'
 
@@ -39,7 +39,8 @@ function expandStar(path: string): [string, string | null][] {
 export function knownCaches(env: NodeJS.ProcessEnv = process.env): FoundCache[] {
   const found: FoundCache[] = []
   for (const entry of CACHE_CATALOG) {
-    const path = expandVars(entry.path, env)
+    // O catálogo usa "\\" (Windows); fora dele (testes no Linux), vira "/".
+    const path = expandVars(entry.path, env)?.replace(/\\/g, sep)
     if (!path) continue
     for (const [real, profile] of expandStar(path)) {
       const label = profile && profile !== 'Default' ? `${entry.label} (${profile})` : entry.label
