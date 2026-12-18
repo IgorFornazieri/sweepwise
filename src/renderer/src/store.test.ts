@@ -159,7 +159,7 @@ describe('store: casos da revisão', () => {
     ])
     expect(msg).toContain('1 KB foram para a Lixeira')
     expect(msg).toContain('2 arquivo(s) ficaram')
-    expect(msg).toContain('1 item(ns) mudaram depois da busca')
+    expect(msg).toContain('1 item(ns) não foram limpos')
   })
 })
 

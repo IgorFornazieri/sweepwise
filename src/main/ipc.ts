@@ -8,7 +8,7 @@ import { fsp } from './fs'
 import type { CleanResult, FullScanOptions, ScanItem } from '../shared/types'
 import { afterClean, isInsidePath, MONTH_OPTIONS, normalizePath, type SystemFolders } from '../shared/rules'
 import { knownCaches } from './cacheLocations'
-import { measureFolder, scanCaches, scanStale } from './scanner'
+import { assertSearchable, measureFolder, scanCaches, scanStale } from './scanner'
 import { cleanItems } from './cleaner'
 import { cleanableItems } from './cleanPlan'
 import { unchangedSinceScan } from './changeGuard'
@@ -110,6 +110,7 @@ export function registerIpc(): void {
     const controller = startRun()
     try {
       const sys = await systemFolders()
+      await assertSearchable(folder, sys)
       return remember('stale', await scanStale(folder, months, sys, { signal: controller.signal, cachePaths: cachePathSet() }))
     } finally {
       endRun(controller)
@@ -122,7 +123,7 @@ export function registerIpc(): void {
     if (!MONTH_OPTIONS.includes(opts?.months)) throw new Error('prazo inválido')
     if (!Number.isFinite(opts.minBytes) || opts.minBytes < 0) throw new Error('tamanho inválido')
     const controller = startRun()
-    const roots = (Array.isArray(opts.roots) ? opts.roots : []).filter(isDriveRoot)
+    const roots = [...new Set((Array.isArray(opts.roots) ? opts.roots : []).filter(isDriveRoot).map((r) => r.toUpperCase()))]
     try {
       const items = await fullScan(
         { roots, months: opts.months, minBytes: opts.minBytes },
@@ -158,6 +159,15 @@ export function registerIpc(): void {
     // e as pastas que continham algo limpo perdem o espaço liberado.
     for (const source of ['cache', 'stale', 'full'] as const) {
       remember(source, afterClean([...found[source].values()], items, results))
+    }
+    // Pedido que não foi limpo nem estava dentro de algo limpo (desconhecido ou
+    // protegido): volta como recusado, para a tela explicar em vez de sumir.
+    const known = allowed()
+    for (const id of new Set(ids)) {
+      if (results.some((r) => r.id === id)) continue
+      const asked = known.get(id)
+      const covered = asked && items.some((i) => isInsidePath(asked.path, i.path))
+      if (!covered) results.push({ id, ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true })
     }
     return results
   })

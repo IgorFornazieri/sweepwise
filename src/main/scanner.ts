@@ -2,8 +2,8 @@
 import { fsp } from './fs'
 import { basename, dirname, join, parse } from 'node:path'
 import type { Safety, ScanItem } from '../shared/types'
-import { describeAge, isProtectedPath, isStale, normalizePath, type SystemFolders } from '../shared/rules'
-import { STALE_TEXT, type LeftoverType } from '../shared/catalog'
+import { describeAge, isInsidePath, isProtectedPath, isStale, normalizePath, type SystemFolders } from '../shared/rules'
+import { STALE_PROGRAM_TEXT, STALE_TEXT, type LeftoverType } from '../shared/catalog'
 import { shouldSkip } from './skipRules'
 
 export interface FolderStats {
@@ -15,6 +15,8 @@ export interface FolderStats {
    * incompleta não vira sugestão: levaria junto o que não foi olhado.
    */
   incomplete?: boolean
+  /** Tem algum .exe lá dentro (pode ser um programa portátil). */
+  hasExe?: boolean
 }
 
 export interface MeasureOptions {
@@ -99,6 +101,7 @@ export async function measureFolder(dir: string, options: MeasureOptions = {}): 
         } else {
           stats.sizeBytes += info.size
           stats.fileCount++
+          if (name.toLowerCase().endsWith('.exe')) stats.hasExe = true
           stats.newestMtime = Math.max(stats.newestMtime, fileActivity(info))
         }
       } catch {
@@ -158,6 +161,7 @@ export async function scanCaches(caches: FoundCache[], signal?: AbortSignal): Pr
  * `skipLeftovers` diz como a data foi medida, para a conferência antes de limpar.
  */
 export function staleItem(dir: string, s: FolderStats, now: number, skipLeftovers = false): ScanItem {
+  const text = s.hasExe ? STALE_PROGRAM_TEXT : STALE_TEXT
   return {
     id: dir,
     kind: 'stale',
@@ -167,8 +171,8 @@ export function staleItem(dir: string, s: FolderStats, now: number, skipLeftover
     fileCount: s.fileCount,
     lastModified: s.newestMtime,
     safety: 'decide',
-    whatIs: STALE_TEXT.whatIs(describeAge(s.newestMtime, now)),
-    ifDeleted: STALE_TEXT.ifDeleted,
+    whatIs: text.whatIs(describeAge(s.newestMtime, now)),
+    ifDeleted: text.ifDeleted,
     guard: { root: dir, newest: s.newestMtime, skipLeftovers }
   }
 }
@@ -203,13 +207,40 @@ export async function isInsideProject(folder: string): Promise<boolean> {
   }
 }
 
+/** A pasta escolhida fica numa área em que as buscas não entram (AppData, jogos, programas...). */
+export class SkippedAreaError extends Error {
+  constructor() {
+    super('skipped-area')
+  }
+}
+
+/** A pasta, ou uma das de cima, é uma que a varredura completa pula ou protege por inteiro? */
+export function isInSkippedArea(folder: string, sys: SystemFolders): boolean {
+  const noGo = [sys.windows, ...sys.programFiles, ...(sys.noTouch ?? [])].filter(Boolean)
+  if (noGo.some((x) => isInsidePath(folder, x))) return true
+  for (let dir = folder; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (shouldSkip(basename(dir), basename(dirname(dir)))) return true
+  }
+  return false
+}
+
+/**
+ * Antes de procurar pastas paradas: a pasta escolhida pode ser olhada?
+ * Recusa áreas em que a varredura completa não entra (AppData, jogos, programas)
+ * e pastas que fazem parte de um projeto git (o projeto é avaliado inteiro).
+ * Fica separada da busca para o processo principal chamar e para os testes.
+ */
+export async function assertSearchable(folder: string, sys: SystemFolders): Promise<void> {
+  if (isInSkippedArea(folder, sys)) throw new SkippedAreaError()
+  if (await isInsideProject(folder)) throw new InsideProjectError()
+}
+
 /**
  * Olha as subpastas de `folder` e devolve as que não mudam há `months` meses.
  * Segue as mesmas regras da varredura completa:
  * - não entra no que ela pula (steamapps, AppData, caches, programas instalados...)
  *   e não sugere a pasta que contém algo pulado ou ilegível;
- * - não avalia partes de um projeto: dentro de um repositório git, apagar o .git
- *   ou parte dos Assets estraga o projeto (rejeita com InsideProjectError).
+ * Quem chama confere antes a pasta com assertSearchable.
  */
 export async function scanStale(
   folder: string,
@@ -218,7 +249,6 @@ export async function scanStale(
   options: ScanStaleOptions = {}
 ): Promise<ScanItem[]> {
   const now = options.now ?? Date.now()
-  if (await isInsideProject(folder)) throw new InsideProjectError()
   const noTouch = new Set((sys.noTouch ?? []).map(normalizePath))
   const blocked = (full: string, name: string, parentName: string) => {
     const key = normalizePath(full)

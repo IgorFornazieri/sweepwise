@@ -63,6 +63,9 @@ export function staleErrorMessage(err: unknown): string {
   if (String(err).includes('inside-project')) {
     return 'Essa pasta faz parte de um projeto (tem .git). Escolha a pasta de cima: o projeto é avaliado inteiro, nunca em pedaços.'
   }
+  if (String(err).includes('skipped-area')) {
+    return 'O Sweepwise não procura dentro dessa pasta: é do sistema, de programas, de jogos ou de dados de apps.'
+  }
   return 'Não foi possível ler essa pasta.'
 }
 
@@ -74,7 +77,7 @@ export function cleanMessage(results: CleanResult[]): string {
   return (
     `${formatBytes(freed)} foram para a Lixeira.` +
     (failed > 0 ? ` ${failed} arquivo(s) ficaram: estavam em uso ou sem permissão.` : '') +
-    (refused > 0 ? ` ${refused} item(ns) mudaram depois da busca e não foram limpos. Procure de novo.` : '')
+    (refused > 0 ? ` ${refused} item(ns) não foram limpos: mudaram depois da busca ou são protegidos. Procure de novo.` : '')
   )
 }
 

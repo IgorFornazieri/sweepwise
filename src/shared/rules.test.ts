@@ -139,3 +139,14 @@ describe('afterClean (#9)', () => {
     expect(left.sizeBytes).toBe(600)
   })
 })
+
+describe('isProtectedPath: configurações e saves no perfil', () => {
+  const s = { windows: 'C:\\Windows', programFiles: [], userProfile: 'C:\\Users\\ana' }
+  it('protege .ssh, .aws e Saved Games, mas não pastas comuns do perfil', () => {
+    expect(isProtectedPath('C:\\Users\\ana\\.ssh', s)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\ana\\.aws', s)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\ana\\Saved Games', s)).toBe(true)
+    expect(isProtectedPath('C:\\Users\\ana\\Splice', s)).toBe(false)
+    expect(isProtectedPath('C:\\Users\\ana\\Projetos\\.cache', s)).toBe(false)
+  })
+})

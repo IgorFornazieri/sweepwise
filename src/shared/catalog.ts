@@ -200,6 +200,13 @@ export const STALE_TEXT = {
     'Só você sabe se ainda precisa. Confira antes se não tem fotos, documentos ou saves de jogo. Vai para a Lixeira, então dá para voltar atrás.'
 }
 
+/** Pasta parada com programas (.exe) dentro: pode ser um programa portátil, sem instalador. */
+export const STALE_PROGRAM_TEXT = {
+  whatIs: (age: string) => `Nenhum arquivo aqui dentro mudou ${age}. Tem programas (.exe) dentro: pode ser um programa que roda sem instalador.`,
+  ifDeleted:
+    'Se for um programa que você ainda usa, ele para de abrir. Confira antes. Vai para a Lixeira, então dá para voltar atrás.'
+}
+
 export const DOWNLOAD_TEXT = {
   whatIs: (age: string) => `Instalador ou arquivo compactado baixado ${age}.`,
   ifDeleted: 'Se precisar de novo, é só baixar outra vez (de preferência a versão mais nova).'

@@ -19,6 +19,7 @@ export const SKIP_NAMES = new Set([
   'windowsapps',
   'wpsystem',
   'appdata', // os caches de dentro dela já vêm do catálogo
+  'saved games', // saves de jogos
   'steamapps', // jogos da Steam: desinstale pela Steam, não apagando a pasta
   'steamlibrary',
   'epic games',

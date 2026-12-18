@@ -21,8 +21,10 @@ Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Disco
 - **Pastas paradas:** você escolhe uma pasta (Projetos, Downloads...) e um tempo (3 meses a 2 anos); o app lista as subpastas em que nenhum arquivo mudou nesse período.
 - **Seguro por padrão:**
   - tudo vai para a Lixeira, então dá para desfazer;
-  - nunca são limpos: a raiz do disco, o Windows, os Arquivos de Programas, o OneDrive, os programas instalados (lidos do registro do Windows) e as pastas pessoais (Documentos, Imagens, Vídeos, Músicas, Área de Trabalho, Downloads), mesmo se foram movidas para outro disco. A pasta que contém uma dessas também não;
+  - nunca são limpos: a raiz do disco, o Windows, os Arquivos de Programas, o OneDrive, os programas instalados (lidos do registro do Windows, pela pasta de instalação ou, quando ela falta, pela pasta do desinstalador e do ícone) e as pastas pessoais (Documentos, Imagens, Vídeos, Músicas, Área de Trabalho, Downloads), mesmo se foram movidas para outro disco. A pasta que contém uma dessas também não;
   - a varredura nem entra no AppData (fora do catálogo), nas bibliotecas de jogos (Steam, Epic...) e nas extensões de editores; a pasta de cima de algo que foi pulado nunca vira sugestão, para não levar junto o que não foi olhado;
+  - pasta parada com programas (`.exe`) dentro vem com o aviso de que pode ser um programa sem instalador;
+  - Pastas paradas segue as mesmas regras e não procura em AppData, jogos, programas nem dentro de um projeto com `.git`;
   - `node_modules` só vira sugestão com `package.json` ao lado, e quem decide se o projeto está parado é a raiz dele (a pasta com `.git`);
   - logo antes de limpar, cada pasta é medida de novo: se apareceu um arquivo depois da busca, ela não é limpa;
   - se uma pasta e algo dentro dela forem marcados, só a pasta é enviada (o total não conta o mesmo espaço duas vezes);

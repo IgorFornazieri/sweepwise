@@ -105,10 +105,12 @@ export function isProtectedPath(path: string, sys: SystemFolders): boolean {
 
   const home = normalizePath(sys.userProfile)
   const defaults = home
-    ? ['', '\\documents', '\\desktop', '\\downloads', '\\pictures', '\\videos', '\\music', '\\appdata', '\\appdata\\local', '\\appdata\\roaming'].map((f) => home + f)
+    ? ['', '\\documents', '\\desktop', '\\downloads', '\\pictures', '\\videos', '\\music', '\\appdata', '\\appdata\\local', '\\appdata\\roaming', '\\saved games', '\\contacts', '\\favorites', '\\links', '\\searches'].map((f) => home + f)
     : []
   const keep = [...defaults, ...(sys.userFolders ?? []).filter(Boolean).map(normalizePath)]
-  return keep.some((k) => isInside(k, p))
+  if (keep.some((k) => isInside(k, p))) return true
+  // Pastas de configuração no perfil (.ssh, .aws, .gnupg...): chaves e senhas de programas.
+  return home !== '' && p.startsWith(home + '\\.') && !p.slice(home.length + 1).includes('\\')
 }
 
 /**

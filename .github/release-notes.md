@@ -6,7 +6,8 @@
 
 ## O que ele faz
 
-- **Novo na 0.4 (mais segurança, a partir de uma revisão de código):** não sugere mais pastas que contêm jogos, programas instalados, OneDrive ou pastas pessoais (mesmo movidas para outro disco); confere cada pasta de novo logo antes de limpar; `node_modules` só sai se o projeto inteiro estiver parado; respeita os discos marcados; "Marcar só os seguros" desmarca o resto; Pastas paradas ganhou o botão Cancelar.
+- **Novo na 0.4.1:** protege também os programas que não informam a pasta de instalação ao Windows (a pasta vem do desinstalador ou do ícone); avisa quando uma pasta parada tem programas (.exe) dentro; Pastas paradas segue as mesmas regras da varredura completa e não procura em AppData, jogos, programas nem dentro de um projeto com .git; .ssh, .aws e Saved Games ficam protegidas.
+- **Na 0.4 (mais segurança, a partir de uma revisão de código):** não sugere mais pastas que contêm jogos, programas instalados, OneDrive ou pastas pessoais (mesmo movidas para outro disco); confere cada pasta de novo logo antes de limpar; `node_modules` só sai se o projeto inteiro estiver parado; respeita os discos marcados; "Marcar só os seguros" desmarca o resto; Pastas paradas ganhou o botão Cancelar.
 - **Na 0.3:** o app agora se chama **Sweepwise** e ganhou visual novo: tema escuro, barra lateral, anel de varredura animado, resumo "Dá para liberar até" e o botão "Marcar só os seguros".
 - **Varredura completa:** passa pelos discos inteiros e junta caches, restos de projetos parados (node_modules, Library do Unity, .godot), downloads antigos e pastas paradas.
 - **Cada item explica o que é e o que acontece se apagar**, com uma etiqueta: *Seguro*, *Atenção* (ex.: cache de shaders, que os jogos recompilam) ou *Você decide*.

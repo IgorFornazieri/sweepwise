@@ -47,6 +47,8 @@ interface DirResult {
   incomplete: boolean
   /** Restos de dentro de um repositório git, esperando a raiz do projeto decidir. */
   pending: ScanItem[]
+  /** Tem algum .exe lá dentro (pode ser um programa portátil). */
+  hasExe: boolean
 }
 
 export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promise<ScanItem[]> {
@@ -104,7 +106,7 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
     try {
       entries = await fsp.readdir(dir, { withFileTypes: true })
     } catch {
-      return { size: 0, files: 0, activity: 0, stale: [], incomplete: true, pending: [] }
+      return { size: 0, files: 0, activity: 0, stale: [], incomplete: true, pending: [], hasExe: false }
     }
     const names = new Set(entries.map((e) => e.name.toLowerCase()))
     const isRepoRoot = names.has('.git')
@@ -115,6 +117,7 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
 
     // Arquivos desta pasta: lê em lotes de 64 ao mesmo tempo.
     const fileEntries = entries.filter((e) => e.isFile())
+    let hasExe = fileEntries.some((e) => e.name.toLowerCase().endsWith('.exe'))
     for (let i = 0; i < fileEntries.length; i += 64) {
       const batch = fileEntries.slice(i, i + 64)
       const infos = await Promise.all(batch.map((e) => fsp.lstat(join(dir, e.name)).catch(() => null)))
@@ -176,6 +179,7 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
       stale.push(...r.stale)
       pending.push(...r.pending)
       if (r.incomplete) incomplete = true
+      if (r.hasExe) hasExe = true
     }
 
     // Quem decide se os restos podem ir embora é a raiz do projeto (a pasta
@@ -200,10 +204,10 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
       !isProtectedPath(dir, deps.sys)
     if (isStaleHere) {
       progress.found += 1 - stale.length
-      const item = staleItem(dir, { sizeBytes: size, fileCount: files, newestMtime: activity }, now, true)
-      return { size, files, activity, stale: [item], incomplete, pending: pendingUp }
+      const item = staleItem(dir, { sizeBytes: size, fileCount: files, newestMtime: activity, hasExe }, now, true)
+      return { size, files, activity, stale: [item], incomplete, pending: pendingUp, hasExe }
     }
-    return { size, files, activity, stale, incomplete, pending: pendingUp }
+    return { size, files, activity, stale, incomplete, pending: pendingUp, hasExe }
   }
 
   for (const root of opts.roots) {
