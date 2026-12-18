@@ -1,28 +1,12 @@
-// Lista de itens com checkbox, etiqueta de segurança, explicação e tamanho.
+// Lista de itens: checkbox, ícone do tipo, selo de segurança, explicação e tamanho.
 // Componente "burro": recebe tudo por props, não conhece a store.
 // Isso facilita testar (ver ItemList.test.tsx) e reaproveitar.
-import {
-  Box,
-  Checkbox,
-  Chip,
-  IconButton,
-  LinearProgress,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  Tooltip,
-  Typography
-} from '@mui/material'
-import FolderOpenIcon from '@mui/icons-material/FolderOpenOutlined'
-import type { Safety, ScanItem } from '../../../shared/types'
+import { Box, ButtonBase, Checkbox, IconButton, Tooltip, Typography, alpha } from '@mui/material'
+import FolderOpenIcon from '@mui/icons-material/FolderOpenRounded'
+import type { ScanItem } from '../../../shared/types'
 import { describeAge, formatBytes } from '../../../shared/rules'
-
-const SAFETY_CHIP: Record<Safety, { label: string; color: 'success' | 'warning' | 'default' }> = {
-  safe: { label: 'Seguro', color: 'success' },
-  caution: { label: 'Atenção', color: 'warning' },
-  decide: { label: 'Você decide', color: 'default' }
-}
+import { ui } from '../theme'
+import { KindIcon, SafetyPill } from './ui'
 
 interface Props {
   items: ScanItem[]
@@ -36,68 +20,99 @@ export function ItemList({ items, selected, onToggle, onShowInFolder, now = Date
   const biggest = Math.max(1, ...items.map((i) => i.sizeBytes))
 
   return (
-    <List disablePadding>
+    <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
       {items.map((item) => {
         const checked = selected.includes(item.id)
-        const chip = SAFETY_CHIP[item.safety]
         return (
-          <ListItem
+          <Box
+            component="li"
             key={item.id}
-            disablePadding
-            divider
-            secondaryAction={
-              onShowInFolder && (
-                <Tooltip title="Mostrar no Explorador">
-                  <IconButton edge="end" onClick={() => onShowInFolder(item.path)} aria-label="Mostrar no Explorador">
-                    <FolderOpenIcon />
-                  </IconButton>
-                </Tooltip>
-              )
-            }
+            sx={{
+              position: 'relative',
+              borderTop: `1px solid ${ui.line}`,
+              '&:hover .show-folder': { opacity: 1 }
+            }}
           >
-            <ListItemButton
+            <ButtonBase
+              component="div"
               onClick={() => onToggle(item.id)}
-              sx={{ pr: onShowInFolder ? 8 : 2, alignItems: 'flex-start', py: 1.25 }}
+              sx={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 1.75,
+                px: 2,
+                py: 1.75,
+                textAlign: 'left',
+                transition: 'background 120ms',
+                bgcolor: checked ? alpha(ui.green, 0.05) : 'transparent',
+                '&:hover': { bgcolor: checked ? alpha(ui.green, 0.08) : 'rgba(255,255,255,0.025)' }
+              }}
             >
-              <ListItemIcon sx={{ minWidth: 40, mt: -0.5 }}>
-                <Checkbox
-                  edge="start"
-                  checked={checked}
-                  tabIndex={-1}
-                  disableRipple
-                  slotProps={{ input: { 'aria-label': item.label } }}
-                />
-              </ListItemIcon>
-              <Box sx={{ flex: 1, minWidth: 0, mr: 2 }}>
+              <Checkbox
+                checked={checked}
+                tabIndex={-1}
+                disableRipple
+                size="small"
+                sx={{ p: 0.5, mt: 0.75, ml: -0.5 }}
+                slotProps={{ input: { 'aria-label': item.label } }}
+              />
+              <Box sx={{ mt: 0.25 }}>
+                <KindIcon kind={item.kind} safety={item.safety} />
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                  <Typography sx={{ fontWeight: 600 }}>{item.label}</Typography>
-                  <Chip size="small" label={chip.label} color={chip.color} variant="outlined" />
+                  <Typography sx={{ fontWeight: 600, fontSize: 14.5 }}>{item.label}</Typography>
+                  <SafetyPill safety={item.safety} />
                 </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+                <Typography sx={{ mt: 0.5, fontSize: 13.5, color: ui.muted, lineHeight: 1.55 }}>
                   {item.whatIs}{' '}
-                  <Box component="span" sx={{ color: 'text.primary' }}>
+                  <Box component="span" sx={{ color: ui.text }}>
                     Se apagar: {item.ifDeleted}
                   </Box>
                 </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap title={item.path} sx={{ display: 'block' }}>
-                  {item.path} · alterado {describeAge(item.lastModified, now)} ·{' '}
-                  {item.fileCount.toLocaleString('pt-BR')} arquivos
+                <Typography
+                  noWrap
+                  title={item.path}
+                  sx={{ mt: 0.75, fontFamily: ui.mono, fontSize: 11.5, color: ui.faint }}
+                >
+                  {item.path} · {describeAge(item.lastModified, now)} · {item.fileCount.toLocaleString('pt-BR')}{' '}
+                  arquivos
                 </Typography>
               </Box>
-              <Box sx={{ width: 120, flexShrink: 0, textAlign: 'right', pt: 0.25 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              <Box sx={{ width: 112, flexShrink: 0, textAlign: 'right', pt: 0.5, pr: onShowInFolder ? 4.5 : 0 }}>
+                <Typography sx={{ fontFamily: ui.mono, fontWeight: 600, fontSize: 14 }}>
                   {formatBytes(item.sizeBytes)}
                 </Typography>
-                <LinearProgress
-                  variant="determinate"
-                  value={(item.sizeBytes / biggest) * 100}
-                  sx={{ mt: 0.5, height: 6, borderRadius: 3 }}
-                />
+                <Box sx={{ mt: 1, height: 4, borderRadius: 9, bgcolor: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                  <Box
+                    sx={{
+                      height: '100%',
+                      width: `${Math.max(3, (item.sizeBytes / biggest) * 100)}%`,
+                      ml: 'auto',
+                      borderRadius: 9,
+                      background: ui.gradient
+                    }}
+                  />
+                </Box>
               </Box>
-            </ListItemButton>
-          </ListItem>
+            </ButtonBase>
+            {onShowInFolder && (
+              <Tooltip title="Mostrar no Explorador">
+                <IconButton
+                  className="show-folder"
+                  size="small"
+                  onClick={() => onShowInFolder(item.path)}
+                  aria-label="Mostrar no Explorador"
+                  sx={{ position: 'absolute', right: 12, top: 14, opacity: 0.35, transition: 'opacity 120ms', color: ui.muted }}
+                >
+                  <FolderOpenIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+          </Box>
         )
       })}
-    </List>
+    </Box>
   )
 }

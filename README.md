@@ -31,7 +31,7 @@ Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Disco
 | **Electron** | Transforma a tela web num programa de Windows e dá acesso ao disco pelo Node.js |
 | **React + TypeScript** | A tela, com tipos compartilhados entre a tela e o processo principal |
 | **Vite / electron-vite** | Compila e serve o código em desenvolvimento, com recarga instantânea |
-| **MUI (Material UI)** | Componentes prontos: lista, abas, caixas de diálogo, botões |
+| **MUI (Material UI)** | Componentes prontos (botões, campos, diálogos) com um tema escuro próprio; fontes Geist e Geist Mono embutidas |
 | **Zustand** | Estado global da tela (itens, seleção, carregando) |
 | **Vitest + Testing Library** | Testes automáticos das regras, da limpeza, da varredura, da store e de componentes |
 | **GitHub Actions + Pages** | Roda os testes a cada push e publica a demonstração web |

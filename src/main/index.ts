@@ -12,6 +12,11 @@ function createWindow(): void {
     minHeight: 560,
     title: 'Faxina',
     autoHideMenuBar: true,
+    // Janela sem a barra de título padrão: a tela desenha a própria barra,
+    // e o Windows só sobrepõe os botões de minimizar/maximizar/fechar.
+    backgroundColor: '#090c0b',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#00000000', symbolColor: '#8a9892', height: 40 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       // Segurança: a tela não tem acesso ao Node. Só ao que o preload expõe.

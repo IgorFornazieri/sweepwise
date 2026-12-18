@@ -1,19 +1,19 @@
-// Barra do topo: quanto está marcado e o botão de limpar (com confirmação).
+// Barra flutuante no rodapé: aparece quando algo está marcado, mostra o total
+// e o botão de limpar (com confirmação).
 import { useState } from 'react'
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Paper,
-  Stack,
-  Typography
-} from '@mui/material'
-import DeleteSweepIcon from '@mui/icons-material/DeleteSweepOutlined'
+import { Box, Button, Dialog, DialogActions, DialogContent, Slide, Typography, alpha } from '@mui/material'
+import DeleteSweepIcon from '@mui/icons-material/DeleteSweepRounded'
 import { formatBytes, totalSize } from '../../../shared/rules'
+import type { Safety } from '../../../shared/types'
 import { selectedItems, useFaxina } from '../store'
+import { ui } from '../theme'
+import { GradientText, SAFETY } from './ui'
+
+const COUNT_TEXT: Record<Safety, (n: number) => string> = {
+  safe: (n) => (n === 1 ? '1 seguro' : `${n} seguros`),
+  caution: (n) => `${n} com atenção`,
+  decide: (n) => `${n} para você decidir`
+}
 
 export function SummaryBar() {
   // Lemos cada pedaço da store separado e calculamos a seleção aqui.
@@ -22,60 +22,111 @@ export function SummaryBar() {
   const selected = useFaxina((s) => s.selected)
   const busy = useFaxina((s) => s.busy)
   const clean = useFaxina((s) => s.clean)
+  const setChecked = useFaxina((s) => s.setChecked)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const items = selectedItems({ lists, selected })
   const size = totalSize(items)
-  // Itens que pedem atenção: vale lembrar antes de confirmar.
-  const decide = items.filter((i) => i.safety === 'decide').length
-  const caution = items.filter((i) => i.safety === 'caution').length
+  const bySafety = (s: Safety) => items.filter((i) => i.safety === s)
 
   return (
-    <Paper sx={{ p: 2.5, mb: 3, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-        <div style={{ flex: 1 }}>
-          <Typography variant="overline" sx={{ opacity: 0.8 }}>
-            Marcado para limpar
-          </Typography>
-          <Typography variant="h4" sx={{ fontWeight: 700 }}>
-            {formatBytes(size)}
-          </Typography>
-          <Typography variant="body2" sx={{ opacity: 0.85 }}>
-            {items.length === 0 ? 'Marque itens nas listas abaixo.' : `${items.length} item(ns) selecionado(s)`}
-          </Typography>
-        </div>
-        <Button
-          variant="contained"
-          color="secondary"
-          size="large"
-          startIcon={<DeleteSweepIcon />}
-          disabled={items.length === 0 || busy !== null}
-          onClick={() => setConfirmOpen(true)}
+    <>
+      <Slide direction="up" in={items.length > 0 || busy === 'clean'} mountOnEnter unmountOnExit>
+        <Box
+          role="region"
+          aria-label="Seleção"
+          sx={{
+            position: 'absolute',
+            left: '50%',
+            bottom: 24,
+            transform: 'translateX(-50%) !important',
+            zIndex: 10,
+            width: 'min(720px, calc(100% - 48px))',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2.5,
+            pl: 3,
+            pr: 1.25,
+            py: 1.25,
+            borderRadius: '18px',
+            background: alpha(ui.raised, 0.82),
+            backdropFilter: 'blur(18px) saturate(1.4)',
+            border: `1px solid ${ui.lineStrong}`,
+            boxShadow: `0 24px 60px -12px rgba(0,0,0,0.7), 0 0 0 1px ${alpha(ui.mint, 0.08)}`
+          }}
         >
-          {busy === 'clean' ? 'Limpando...' : 'Mover para a Lixeira'}
-        </Button>
-      </Stack>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 11, color: ui.muted, fontWeight: 600, letterSpacing: '0.08em' }}>
+              MARCADO PARA LIMPAR
+            </Typography>
+            <Typography sx={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.15 }}>
+              <GradientText>{formatBytes(size)}</GradientText>
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1.5, flex: 1, flexWrap: 'wrap' }}>
+            {(['safe', 'caution', 'decide'] as Safety[]).map((s) => {
+              const n = bySafety(s).length
+              if (n === 0) return null
+              return (
+                <Box key={s} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontSize: 12.5, color: ui.muted }}>
+                  <Box sx={{ width: 7, height: 7, borderRadius: 9, bgcolor: SAFETY[s].color }} />
+                  {COUNT_TEXT[s](n)}
+                </Box>
+              )
+            })}
+          </Box>
+          <Button variant="text" onClick={() => setChecked(selected, false)} disabled={busy !== null}>
+            Desmarcar
+          </Button>
+          <Button
+            variant="contained"
+            size="large"
+            startIcon={<DeleteSweepIcon />}
+            disabled={items.length === 0 || busy !== null}
+            onClick={() => setConfirmOpen(true)}
+            sx={{ minHeight: 46, px: 2.5, borderRadius: '12px' }}
+          >
+            {busy === 'clean' ? 'Limpando...' : 'Mover para a Lixeira'}
+          </Button>
+        </Box>
+      </Slide>
 
-      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
-        <DialogTitle>Mover {formatBytes(size)} para a Lixeira?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
+      <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)} maxWidth="xs" fullWidth>
+        <DialogContent sx={{ pt: 4, px: 4 }}>
+          <Box
+            sx={{
+              width: 52,
+              height: 52,
+              borderRadius: '16px',
+              display: 'grid',
+              placeItems: 'center',
+              mb: 2.5,
+              color: ui.mint,
+              background: alpha(ui.mint, 0.1),
+              border: `1px solid ${alpha(ui.mint, 0.25)}`
+            }}
+          >
+            <DeleteSweepIcon />
+          </Box>
+          <Typography variant="h5">Mover {formatBytes(size)} para a Lixeira?</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1.5 }}>
             {items.length} item(ns) vão para a Lixeira do Windows. Dá para restaurar de lá se precisar. O espaço só é
             liberado de verdade quando você esvaziar a Lixeira.
-          </DialogContentText>
-          {decide > 0 && (
-            <DialogContentText sx={{ mt: 1.5, color: 'text.primary' }}>
-              {decide} item(ns) marcados como "Você decide": pastas e arquivos pessoais. Confira se não tem nada
-              importante.
-            </DialogContentText>
+          </Typography>
+          {bySafety('decide').length > 0 && (
+            <Typography sx={{ mt: 2, p: 1.5, borderRadius: '10px', fontSize: 14, bgcolor: alpha(ui.lilac, 0.08), border: `1px solid ${alpha(ui.lilac, 0.2)}` }}>
+              {bySafety('decide').length} item(ns) marcados como "Você decide": pastas e arquivos pessoais. Confira se
+              não tem nada importante.
+            </Typography>
           )}
-          {caution > 0 && (
-            <DialogContentText sx={{ mt: 1.5 }}>
-              {caution} item(ns) com "Atenção": funcionam depois, mas algo fica mais lento na primeira vez.
-            </DialogContentText>
+          {bySafety('caution').length > 0 && (
+            <Typography sx={{ mt: 1.5, p: 1.5, borderRadius: '10px', fontSize: 14, bgcolor: alpha(ui.amber, 0.07), border: `1px solid ${alpha(ui.amber, 0.2)}` }}>
+              {bySafety('caution').length} item(ns) com "Atenção": funcionam depois, mas algo fica mais lento na
+              primeira vez.
+            </Typography>
           )}
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 4, pb: 3.5, pt: 2, gap: 1 }}>
           <Button onClick={() => setConfirmOpen(false)}>Cancelar</Button>
           <Button
             variant="contained"
@@ -88,6 +139,6 @@ export function SummaryBar() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Paper>
+    </>
   )
 }

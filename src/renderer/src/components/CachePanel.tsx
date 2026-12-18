@@ -1,7 +1,12 @@
-import { Button, Stack, Typography } from '@mui/material'
-import SearchIcon from '@mui/icons-material/Search'
+// Tela "Caches": mede os caches conhecidos do Windows e dos programas.
+import { Box, Button } from '@mui/material'
+import BoltIcon from '@mui/icons-material/BoltRounded'
+import SearchIcon from '@mui/icons-material/SearchRounded'
+import SparkleIcon from '@mui/icons-material/AutoAwesomeRounded'
 import { useFaxina } from '../store'
 import { ResultsCard } from './ResultsCard'
+import { ResultsSummary, ScanningCard } from './ScanVisuals'
+import { EmptyState, PageHeader } from './ui'
 
 export function CachePanel() {
   const scan = useFaxina((s) => s.scanCaches)
@@ -10,27 +15,45 @@ export function CachePanel() {
   const scanned = useFaxina((s) => s.scanned.cache)
 
   return (
-    <Stack spacing={2}>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-        <Typography color="text.secondary" sx={{ flex: 1 }}>
-          Caches são cópias temporárias que os programas recriam sozinhos quando precisam. Cada item diz o que
-          acontece se você limpar.
-        </Typography>
-        <Button variant="contained" startIcon={<SearchIcon />} onClick={scan} disabled={busy !== null}>
-          Procurar caches
-        </Button>
-      </Stack>
-      <ResultsCard
-        items={items}
-        loading={busy === 'scan'}
-        emptyText={
-          busy === 'scan'
-            ? 'Procurando...'
-            : scanned
-              ? 'Nenhum cache com arquivos foi encontrado.'
-              : 'Clique em "Procurar caches" para começar.'
+    <Box>
+      <PageHeader
+        overline="Caches"
+        title="Cópias temporárias"
+        description="Arquivos que os programas guardam para abrir mais rápido e recriam sozinhos quando precisam. Cada item diz o que acontece se você limpar."
+        action={
+          scanned && (
+            <Button variant="outlined" startIcon={<SearchIcon />} onClick={scan} disabled={busy !== null}>
+              Procurar de novo
+            </Button>
+          )
         }
       />
-    </Stack>
+
+      {busy === 'scan' && <ScanningCard title="Medindo os caches" detail="Windows, navegadores, Discord, jogos..." />}
+
+      {busy !== 'scan' && !scanned && (
+        <EmptyState
+          icon={<BoltIcon />}
+          title="28 tipos de cache conhecidos"
+          text="Arquivos temporários do Windows, navegadores, Discord, Spotify, CapCut, shaders de jogos, npm e outros."
+          action={
+            <Button variant="contained" size="large" startIcon={<SearchIcon />} onClick={scan} disabled={busy !== null}>
+              Procurar caches
+            </Button>
+          }
+        />
+      )}
+
+      {busy !== 'scan' && scanned && items.length === 0 && (
+        <EmptyState icon={<SparkleIcon />} title="Nenhum cache com arquivos" text="Está tudo limpo por aqui." />
+      )}
+
+      {busy !== 'scan' && items.length > 0 && (
+        <>
+          <ResultsSummary items={items} />
+          <ResultsCard items={items} title="Caches encontrados" />
+        </>
+      )}
+    </Box>
   )
 }

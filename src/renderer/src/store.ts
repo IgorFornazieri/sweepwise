@@ -75,7 +75,7 @@ export function createFaxinaStore(faxinaApi: FaxinaApi) {
     }
 
     return {
-      tab: 'cache',
+      tab: 'full',
       lists: { cache: [], stale: [], full: [] },
       scanned: { cache: false, stale: false, full: false },
       folder: null,

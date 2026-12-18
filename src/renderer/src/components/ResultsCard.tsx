@@ -1,22 +1,20 @@
-// Cartão com uma lista de resultados: cabeçalho com "marcar todos",
-// a lista, o carregamento e a mensagem de vazio.
-import { Box, Checkbox, FormControlLabel, LinearProgress, Paper, Typography } from '@mui/material'
+// Cartão com uma lista de resultados: cabeçalho com título, total e
+// "marcar todos", depois a lista.
+import { Box, Checkbox, Paper, Typography } from '@mui/material'
 import type { ScanItem } from '../../../shared/types'
 import { formatBytes, totalSize } from '../../../shared/rules'
 import { api, isDemo } from '../api'
 import { useFaxina } from '../store'
+import { ui } from '../theme'
 import { ItemList } from './ItemList'
 
 interface Props {
   items: ScanItem[]
-  /** Título da seção (na varredura completa). */
-  title?: string
+  title: string
   description?: string
-  loading?: boolean
-  emptyText?: string
 }
 
-export function ResultsCard({ items, title, description, loading, emptyText }: Props) {
+export function ResultsCard({ items, title, description }: Props) {
   const selected = useFaxina((s) => s.selected)
   const toggle = useFaxina((s) => s.toggle)
   const setChecked = useFaxina((s) => s.setChecked)
@@ -26,51 +24,33 @@ export function ResultsCard({ items, title, description, loading, emptyText }: P
   const allChecked = items.length > 0 && checkedCount === items.length
 
   return (
-    <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
-      {loading && <LinearProgress />}
-      {title && (
-        <Box sx={{ px: 2, pt: 1.5 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            {title}
-          </Typography>
-          {description && (
-            <Typography variant="body2" color="text.secondary">
-              {description}
-            </Typography>
-          )}
-        </Box>
-      )}
-      {items.length > 0 && (
-        <Box sx={{ px: 2, py: 0.5, display: 'flex', alignItems: 'center', bgcolor: title ? undefined : 'grey.50' }}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={allChecked}
-                indeterminate={checkedCount > 0 && !allChecked}
-                onChange={(e) => setChecked(ids, e.target.checked)}
-              />
-            }
-            label="Marcar todos"
-          />
-          <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
-            {items.length} itens · {formatBytes(totalSize(items))} no total
-          </Typography>
-        </Box>
-      )}
-      {items.length > 0 ? (
-        <ItemList
-          items={items}
-          selected={selected}
-          onToggle={toggle}
-          onShowInFolder={isDemo ? undefined : (path) => api.showInFolder(path)}
+    <Paper sx={{ overflow: 'hidden', borderRadius: '16px', bgcolor: 'rgba(15,20,18,0.72)', backdropFilter: 'blur(6px)' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.75 }}>
+        <Checkbox
+          size="small"
+          checked={allChecked}
+          indeterminate={checkedCount > 0 && !allChecked}
+          onChange={(e) => setChecked(ids, e.target.checked)}
+          sx={{ p: 0.5, ml: -0.5 }}
+          slotProps={{ input: { 'aria-label': `Marcar todos: ${title}` } }}
         />
-      ) : (
-        emptyText && (
-          <Typography color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
-            {emptyText}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 650, fontSize: 15.5, letterSpacing: '-0.01em' }}>{title}</Typography>
+          {description && <Typography sx={{ fontSize: 13, color: ui.muted }}>{description}</Typography>}
+        </Box>
+        <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+          <Typography sx={{ fontFamily: ui.mono, fontWeight: 600, fontSize: 15 }}>
+            {formatBytes(totalSize(items))}
           </Typography>
-        )
-      )}
+          <Typography sx={{ fontSize: 12, color: ui.faint }}>{items.length} itens</Typography>
+        </Box>
+      </Box>
+      <ItemList
+        items={items}
+        selected={selected}
+        onToggle={toggle}
+        onShowInFolder={isDemo ? undefined : (path) => api.showInFolder(path)}
+      />
     </Paper>
   )
 }
