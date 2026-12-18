@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia do Faxina</title>
+<meta name="claude:search" content="Guia explicativo do projeto Faxina, um limpador de disco feito com Electron, React, Vite, MUI, Zustand e Vitest. Um diagrama interativo mostra, passo a passo, o caminho de um clique pela tela, pela ponte e pelo processo principal até o disco. Abaixo, cada tecnologia é explicada e comparada com o equivalente no mundo Angular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaef);--mute:light-dark(#555b66,#a3a9b4);--line:light-dark(#d9dce2,#2a2f38);--soft:light-dark(#f4f5f7,#171b22);--red:light-dark(#c1121f,#ff5a63);--blue:light-dark(#0b4f8a,#6fb0ec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:600;margin:0 0 12px}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;font-weight:600;margin:0 0 10px}
+h3{font-size:21px;line-height:1.2;font-weight:600;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:19px;color:var(--mute)}
+code,pre{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0 0;line-height:1.5}
+pre code{background:none;padding:0}
+a{color:var(--blue)}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding-block:12px;border-bottom:1px solid var(--line);font-size:15px}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mute)}
+nav.scroll a:hover{color:var(--ink)}
+
+/* diagrama */
+.plate{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:22px}
+@media(max-width:1000px){.plate{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+svg.flow{width:100%;height:auto;display:block}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.5}
+svg .zt{font:600 14px Literata,Georgia,serif;fill:var(--mute)}
+svg .node rect{fill:var(--bg);stroke:currentColor;stroke-width:1.5;rx:8}
+svg .node text{font:15px Literata,Georgia,serif;fill:currentColor;text-anchor:middle}
+svg .node .sub{font-size:12.5px;fill:var(--mute)}
+svg .arr{stroke:var(--line);stroke-width:2;fill:none}
+svg .arr.dash{stroke-dasharray:5 5}
+svg .num{font:600 14px Literata,Georgia,serif;fill:var(--mute)}
+svg .on rect{stroke:var(--red);stroke-width:2.5;fill:color-mix(in srgb,var(--red) 8%,var(--bg))}
+svg .arr.on{stroke:var(--red);stroke-width:3}
+svg .num.on{fill:var(--red)}
+svg .off{opacity:.3}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-size:15px;padding:8px 14px;border-radius:999px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.btn{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:9px 16px;border-radius:8px;cursor:pointer;min-height:44px}
+.btn:hover{border-color:var(--ink)}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.step .k{font-size:14px;color:var(--red);font-weight:600}
+.step .file{font-size:14px;color:var(--mute);margin:4px 0 8px}
+.dots{display:flex;gap:6px;margin:16px 0 0;flex-wrap:wrap}
+.dots button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--mute);font:13px Literata,serif;cursor:pointer}
+.dots button[aria-current=true]{background:var(--red);border-color:var(--red);color:#fff}
+
+/* peças */
+.pecas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:20px}
+.peca{border:1px solid var(--line);border-radius:10px;padding:18px 18px 16px;background:var(--bg)}
+.peca .tag{font-size:14px;color:var(--blue);margin-bottom:6px}
+.peca .like{font-size:15px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px;margin-top:10px}
+.peca .like b{color:var(--ink);font-weight:600}
+.soft{background:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,3vw,40px)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+.tree{font-size:14px}
+ul.plain{padding-left:20px;margin:0}
+ul.plain li{margin-bottom:8px}
+.pitch{border-left:3px solid var(--red);padding-left:16px;font-size:18px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){svg .node rect,svg .arr{transition:stroke .2s,fill .2s,opacity .2s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+  <div class="wrap">
+    <h1>Guia do Faxina</h1>
+    <p class="lead">O que cada peça do projeto faz, por que está ali e com o que ela se parece no mundo Angular que você já conhece. Comece pelo diagrama: ele segue um clique da tela até o disco e de volta.</p>
+    <nav class="scroll" aria-label="Seções">
+      <a href="#caminho">O caminho de um clique</a>
+      <a href="#pecas">As peças</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#pastas">Pastas</a>
+      <a href="#comandos">Comandos</a>
+      <a href="#entrevista">Na entrevista</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band" id="caminho" style="padding-top:0">
+  <div class="wrap">
+    <h2>O caminho de um clique em "Procurar caches"</h2>
+    <p>Um app Electron tem três partes que não se enxergam diretamente: a <b>tela</b> (React rodando num Chrome embutido), a <b>ponte</b> (o preload) e o <b>processo principal</b> (Node.js, o único que pode mexer no disco). Avance os passos e veja o pedido atravessar as três.</p>
+
+    <div class="plate">
+      <figure>
+        <svg class="flow" viewBox="0 0 900 470" role="img" aria-label="Fluxo de um clique: botão, store do Zustand, api.ts, preload, IPC no processo principal, scanner que lê o disco, e a resposta voltando até a lista na tela.">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+          </defs>
+          <rect class="zone" x="10" y="10" width="370" height="450" rx="12"/>
+          <text class="zt" x="26" y="34">Tela: React no Chrome embutido</text>
+          <rect class="zone" x="395" y="10" width="130" height="450" rx="12"/>
+          <text class="zt" x="410" y="34">Ponte</text>
+          <rect class="zone" x="540" y="10" width="350" height="450" rx="12"/>
+          <text class="zt" x="556" y="34">Processo principal: Node.js</text>
+
+          <g id="a1" class="arr-g"><path class="arr" d="M110 112 L185 176" marker-end="url(#ah)"/><text class="num" x="128" y="150">1</text></g>
+          <g id="a2"><path class="arr" d="M170 232 L130 286" marker-end="url(#ah)"/><text class="num" x="132" y="262">2</text></g>
+          <g id="a3"><path class="arr" d="M190 306 L408 306" marker-end="url(#ah)"/><text class="num" x="290" y="298">3</text></g>
+          <g id="a3d"><path class="arr dash" d="M115 340 L115 386" marker-end="url(#ah)"/><text class="num" x="124" y="368">3</text></g>
+          <g id="a4"><path class="arr" d="M510 306 L568 306" marker-end="url(#ah)"/><text class="num" x="534" y="298">4</text></g>
+          <g id="a5"><path class="arr" d="M640 282 L640 234" marker-end="url(#ah)"/><text class="num" x="648" y="262">5</text></g>
+          <g id="a6"><path class="arr" d="M712 208 L752 208" marker-end="url(#ah)"/><text class="num" x="726" y="198">6</text></g>
+          <g id="a7"><path class="arr" d="M568 330 L512 330 M408 330 L190 330" marker-end="url(#ah)"/><path class="arr" d="M150 286 L200 232" marker-end="url(#ah)"/><text class="num" x="290" y="348">7</text></g>
+          <g id="a8"><path class="arr" d="M262 180 L286 114" marker-end="url(#ah)"/><text class="num" x="282" y="152">8</text></g>
+
+          <g class="node" id="n-btn"><rect x="40" y="62" width="140" height="50"/><text x="110" y="84">Botão</text><text class="sub" x="110" y="101">MUI</text></g>
+          <g class="node" id="n-list"><rect x="215" y="62" width="145" height="50"/><text x="287" y="84">Lista</text><text class="sub" x="287" y="101">MUI</text></g>
+          <g class="node" id="n-store"><rect x="120" y="180" width="170" height="52"/><text x="205" y="203">Store</text><text class="sub" x="205" y="220">Zustand · store.ts</text></g>
+          <g class="node" id="n-api"><rect x="40" y="288" width="150" height="52"/><text x="115" y="311">api.ts</text><text class="sub" x="115" y="328">escolhe a fonte</text></g>
+          <g class="node" id="n-demo"><rect x="40" y="388" width="150" height="52"/><text x="115" y="411">demoApi.ts</text><text class="sub" x="115" y="428">dados de exemplo</text></g>
+          <g class="node" id="n-pre"><rect x="410" y="282" width="100" height="72"/><text x="460" y="310">preload</text><text class="sub" x="460" y="328">window.</text><text class="sub" x="460" y="342">faxina</text></g>
+          <g class="node" id="n-ipc"><rect x="570" y="284" width="140" height="70"/><text x="640" y="310">ipc.ts</text><text class="sub" x="640" y="327">ipcMain.handle</text><text class="sub" x="640" y="342">lista de permitidos</text></g>
+          <g class="node" id="n-scan"><rect x="570" y="182" width="140" height="52"/><text x="640" y="205">scanner.ts</text><text class="sub" x="640" y="222">mede as pastas</text></g>
+          <g class="node" id="n-disk"><rect x="754" y="182" width="120" height="52"/><text x="814" y="205">Disco</text><text class="sub" x="814" y="222">fs do Node</text></g>
+        </svg>
+        <figcaption>Em vermelho, o trecho do passo atual. A linha tracejada é o desvio do modo navegador, sem Electron.</figcaption>
+      </figure>
+
+      <div>
+        <div class="ctrl">
+          <div class="seg" role="group" aria-label="Onde o app está rodando">
+            <button id="m-el" aria-pressed="true">No Electron</button>
+            <button id="m-web" aria-pressed="false">No navegador</button>
+          </div>
+        </div>
+        <div class="step" id="step" aria-live="polite"></div>
+        <div class="dots" id="dots"></div>
+        <div class="ctrl" style="margin-top:14px">
+          <button class="btn" id="prev">Anterior</button>
+          <button class="btn main" id="next">Próximo passo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="pecas">
+  <div class="wrap">
+    <h2>As peças, uma por uma</h2>
+    <p>React e TypeScript você já domina. Abaixo, o que é novo, com o equivalente mais próximo do seu tempo de Angular.</p>
+    <div class="pecas" id="pecasList"></div>
+  </div>
+</section>
+
+<section class="band" id="seguranca">
+  <div class="wrap two">
+    <div>
+      <h2>Por que ele não apaga o que não deve</h2>
+      <p>Um app que apaga arquivos precisa de travas em mais de uma camada. Se uma falhar, a próxima segura.</p>
+    </div>
+    <ul class="plain">
+      <li><b>Lixeira, nunca apagar de vez.</b> A limpeza usa <code>shell.trashItem</code> do Electron; tudo pode ser restaurado. (<code>src/main/cleaner.ts</code>)</li>
+      <li><b>Pastas proibidas.</b> Raiz do disco, Windows, Arquivos de Programas e as pastas principais do usuário são recusadas pela função <code>isProtectedPath</code>, que tem testes próprios. (<code>src/shared/rules.ts</code>)</li>
+      <li><b>Só o que foi encontrado.</b> O processo principal guarda o resultado de cada varredura e só limpa itens dessa lista. Se a tela mandar um caminho qualquer, ele é ignorado. (<code>src/main/ipc.ts</code>)</li>
+      <li><b>Tela isolada.</b> Com <code>contextIsolation</code> e <code>sandbox</code>, a tela não tem Node.js; ela só enxerga as 5 funções que o preload expõe. (<code>src/main/index.ts</code>)</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band soft" id="pastas">
+  <div class="wrap two">
+    <div>
+      <h2>Onde fica cada coisa</h2>
+      <p>A divisão das pastas segue as três partes do Electron, mais uma pasta <code>shared</code> com o que os dois lados usam: os tipos e as regras puras.</p>
+      <p>Os arquivos <code>.test.ts</code> ficam ao lado do código que eles testam.</p>
+    </div>
+<pre class="tree"><code>faxina/
+├─ src/
+│  ├─ main/            processo principal (Node.js)
+│  │  ├─ index.ts      cria a janela
+│  │  ├─ ipc.ts        recebe os pedidos da tela
+│  │  ├─ scanner.ts    mede pastas e acha as paradas
+│  │  ├─ cleaner.ts    manda para a Lixeira
+│  │  └─ cacheLocations.ts  caches conhecidos do Windows
+│  ├─ preload/index.ts ponte: cria window.faxina
+│  ├─ renderer/        a tela (React)
+│  │  ├─ index.html
+│  │  └─ src/  App.tsx, store.ts, api.ts, demoApi.ts,
+│  │           theme.ts, components/
+│  └─ shared/          types.ts e rules.ts
+├─ electron.vite.config.mts   build do app Electron
+├─ vite.web.config.mts        build da demo web
+├─ vitest.config.mts          testes
+├─ electron-builder.yml       instalador .exe
+└─ .github/workflows/ci.yml   testes e deploy no GitHub</code></pre>
+  </div>
+</section>
+
+<section class="band" id="comandos">
+  <div class="wrap">
+    <h2>Comandos do dia a dia</h2>
+    <p>Todos rodam dentro da pasta do projeto, no terminal.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Comando</th><th>O que faz</th><th>Ferramenta</th></tr></thead>
+        <tbody id="cmds"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band soft" id="entrevista">
+  <div class="wrap two">
+    <div>
+      <h2>Como contar o projeto numa entrevista</h2>
+      <p>Uma versão de 30 segundos, com as decisões que mostram maturidade técnica. Adapte com suas palavras.</p>
+    </div>
+    <div class="pitch">
+      <p>"Fiz o Faxina, um limpador de disco para Windows em Electron com React, TypeScript, MUI e Zustand. Separei bem os processos: a tela não tem acesso ao Node, só a uma API tipada exposta pelo preload, e o processo principal só limpa o que apareceu numa varredura, sempre mandando para a Lixeira."</p>
+      <p>"A mesma interface TypeScript tem uma implementação de demonstração, então a tela também roda no navegador e está publicada no GitHub Pages. As regras de segurança, a limpeza e a store têm testes no Vitest, que rodam no GitHub Actions a cada push."</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const steps = [
+  {k:'Passo 1 · Clique', t:'Você clica no botão', f:'src/renderer/src/components/CachePanel.tsx', d:'O botão é um componente pronto do MUI. O <code>onClick</code> chama uma função que mora na store, não no componente.', c:'&lt;Button variant="contained" onClick={scan}&gt;\n  Procurar caches\n&lt;/Button&gt;', n:['n-btn'], a:['a1']},
+  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "scan". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'scan' })\n  const caches = await faxinaApi.scanCaches()\n  ...", n:['n-store'], a:['a2']},
+  {k:'Passo 3 · API', t:'api.ts decide de onde vêm os dados', f:'src/renderer/src/api.ts', d:'Dentro do Electron existe <code>window.faxina</code>, criado pelo preload. Então o pedido segue para a ponte.', dw:'No navegador não existe <code>window.faxina</code>. O api.ts usa o demoApi, que devolve dados de exemplo com a mesma interface. A tela nem percebe a diferença, e a viagem termina aqui: a resposta volta direto para a store (passo 7).', c:'export const isDemo = !window.faxina\nexport const api = isDemo ? createDemoApi() : window.faxina', n:['n-api'], a:['a3'], aw:['a3d'], nw:['n-api','n-demo']},
+  {k:'Passo 4 · Ponte', t:'O preload atravessa a fronteira', f:'src/preload/index.ts', d:'A tela não pode falar com o Node. O preload manda uma mensagem com um nome, <code>scan:caches</code>, pelo IPC (comunicação entre processos) e espera a resposta, como uma chamada HTTP só que dentro do próprio PC.', c:"scanCaches: () =>\n  ipcRenderer.invoke('scan:caches')", n:['n-pre'], a:['a4'], web:false},
+  {k:'Passo 5 · Processo principal', t:'ipc.ts recebe o pedido', f:'src/main/ipc.ts', d:'O processo principal registrou um "ouvinte" para cada nome de mensagem. Ele chama a função de varredura com a lista de caches conhecidos do Windows.', c:"ipcMain.handle('scan:caches', async () =>\n  remember(await scanCaches(knownCaches())))", n:['n-ipc'], a:['a5'], web:false},
+  {k:'Passo 6 · Disco', t:'O Node lê o disco de verdade', f:'src/main/scanner.ts', d:'<code>measureFolder</code> percorre cada pasta com <code>readdir</code> e <code>lstat</code> do Node, somando tamanhos e guardando a data do arquivo mais novo. Oito "trabalhadores" leem pastas ao mesmo tempo, e atalhos são ignorados para não entrar em loop.', c:'const info = await lstat(full)\nif (info.isSymbolicLink()) continue\nif (info.isDirectory()) pending.push(full)\nelse stats.sizeBytes += info.size', n:['n-scan','n-disk'], a:['a6'], web:false},
+  {k:'Passo 7 · Volta', t:'A resposta faz o caminho de volta', f:'src/main/ipc.ts → src/renderer/src/store.ts', d:'O processo principal guarda os itens encontrados na "lista de permitidos" (só eles poderão ser limpos) e devolve a lista. Ela atravessa o preload e chega à store, que grava com <code>set</code>.', dw:'O demoApi devolve os dados de exemplo depois de uma pequena espera, e a store grava com <code>set</code>, igualzinho ao app de verdade.', c:"set({ caches, busy: null })", n:['n-ipc','n-pre','n-api','n-store'], a:['a7'], nw:['n-demo','n-api','n-store'], aw:['a3d','a7']},
+  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/ItemList.tsx', d:'O componente da lista lê <code>caches</code> da store com um seletor. Como esse valor mudou, só ele se redesenha e mostra os itens com tamanho e barrinha.', c:'const items = useFaxina((s) => s.caches)', n:['n-list','n-store'], a:['a8']}
+];
+const pecas = [
+  {n:'Electron', tag:'Programa de desktop feito com tecnologia web', d:'Junta um Chromium, que desenha a tela, e um Node.js, que acessa o computador. VS Code, Discord e Slack são feitos com ele. Aqui ele cria a janela e é o único que lê e limpa arquivos.', like:'O <b>Ionic/Cordova</b> empacota um site como app de celular. O Electron faz o mesmo para Windows, Mac e Linux.', f:'src/main/index.ts'},
+  {n:'Preload e IPC', tag:'A ponte segura entre a tela e o Node', d:'O preload roda antes da tela e expõe em <code>window.faxina</code> só as funções permitidas. Cada uma vira uma mensagem IPC com nome, respondida no processo principal.', like:'Pense num <b>service Angular chamando uma API REST</b>: a tela pede, o "servidor" (processo principal) responde.', f:'src/preload/index.ts · src/main/ipc.ts'},
+  {n:'Vite', tag:'Compilador e servidor de desenvolvimento', d:'Transforma TypeScript e JSX em JavaScript, recarrega a tela no instante em que você salva e, no build final, junta tudo em poucos arquivos pequenos. O <b>electron-vite</b> roda o Vite três vezes, uma para cada parte do Electron.', like:'É o papel do <b>Angular CLI</b> (<code>ng serve</code> e <code>ng build</code>). O próprio Angular moderno usa Vite por baixo do <code>ng serve</code>.', f:'electron.vite.config.mts · vite.web.config.mts'},
+  {n:'TypeScript compartilhado', tag:'Um contrato só para os dois lados', d:'A interface <code>FaxinaApi</code> em <code>shared/types.ts</code> é implementada pelo preload e pelo demoApi. Se um dos dois ficar diferente, o projeto nem compila.', like:'Igual a ter <b>interfaces de modelo</b> num projeto Angular, só que valendo também do lado "servidor".', f:'src/shared/types.ts'},
+  {n:'MUI (Material UI)', tag:'Componentes React prontos', d:'Botões, listas, abas, caixas de diálogo e barras de progresso com o visual Material Design. O estilo vai na prop <code>sx</code> e as cores ficam num tema central.', like:'É o <b>Angular Material</b> do React: mesma ideia, mesmo design do Google.', f:'src/renderer/src/theme.ts · components/'},
+  {n:'Zustand', tag:'Estado global, pequeno e direto', d:'Um objeto com os dados (itens, seleção, carregando) e as funções que mudam esses dados. Cada componente lê só o pedaço de que precisa e se redesenha só quando esse pedaço muda.', like:'Faz o trabalho do <b>NgRx</b>, sem actions, reducers e effects separados: estado e ações ficam juntos.', f:'src/renderer/src/store.ts'},
+  {n:'Vitest', tag:'Testes automáticos', d:'Roda funções que conferem se o código faz o que deveria, sem abrir o app. Usa o motor do Vite, então entende TypeScript sem configuração. São 20 testes: regras, limpeza com Lixeira falsa, varredura numa pasta temporária, store e componente.', like:'É o <b>Jasmine + Karma</b>, com a mesma sintaxe: <code>describe</code>, <code>it</code>, <code>expect</code>. O <code>vi.fn()</code> é o <code>jasmine.createSpy()</code>.', f:'arquivos *.test.ts · vitest.config.mts'},
+  {n:'Testing Library e jsdom', tag:'Testar componente como um usuário', d:'O jsdom é um navegador de mentira dentro do Node. O Testing Library desenha o componente nele e procura elementos pelo texto ou papel ("o checkbox chamado Cache do npm"), como uma pessoa faria.', like:'Parecido com o <b>TestBed</b> do Angular, mas sem módulo de teste para configurar.', f:'components/ItemList.test.tsx'},
+  {n:'electron-builder', tag:'Gera o instalador', d:'Empacota o app compilado num instalador <code>.exe</code> para Windows, com ícone e opção de escolher a pasta.', like:'Não tem par no Angular web. No mobile seria o passo de gerar o APK.', f:'electron-builder.yml'},
+  {n:'GitHub Actions e Pages', tag:'Automação a cada push', d:'A cada push, um computador do GitHub instala tudo, confere os tipos, roda os testes e compila a versão web. Se passar, publica a demonstração no GitHub Pages.', like:'Faz o papel do <b>Jenkins</b> que você usou, só que configurado num arquivo dentro do próprio repositório.', f:'.github/workflows/ci.yml'}
+];
+const cmds = [
+  ['npm install','Baixa todas as bibliotecas listadas no package.json','npm'],
+  ['npm run dev','Abre o app Electron com recarga instantânea','electron-vite'],
+  ['npm run dev:web','Abre só a tela no navegador, com dados de exemplo','Vite'],
+  ['npm test','Roda todos os testes uma vez','Vitest'],
+  ['npm run test:watch','Fica rodando os testes a cada arquivo salvo','Vitest'],
+  ['npm run typecheck','Confere os tipos de todo o projeto','TypeScript'],
+  ['npm run dist:win','Compila e gera o instalador em dist/','electron-builder']
+];
+
+const $ = (id) => document.getElementById(id);
+let i = 0, web = false;
+const visible = () => steps.filter((s) => !(web && s.web === false));
+
+function render() {
+  const list = visible();
+  if (i >= list.length) i = list.length - 1;
+  const s = list[i];
+  const nodes = (web && s.nw) || s.n, arrows = (web && s.aw) || s.a;
+  document.querySelectorAll('svg .node').forEach((g) => {
+    g.classList.toggle('on', nodes.includes(g.id));
+    const elOnly = ['n-pre','n-ipc','n-scan','n-disk'].includes(g.id), webOnly = g.id === 'n-demo';
+    g.classList.toggle('off', (web && elOnly) || (!web && webOnly));
+  });
+  document.querySelectorAll('svg g[id^=a]').forEach((g) => {
+    const on = arrows.includes(g.id);
+    g.querySelectorAll('.arr').forEach((p) => p.classList.toggle('on', on));
+    g.querySelector('.num').classList.toggle('on', on);
+    const elOnly = ['a3','a4','a5','a6'].includes(g.id), webOnly = g.id === 'a3d';
+    g.classList.toggle('off', (web && elOnly) || (!web && webOnly));
+  });
+  $('step').innerHTML = `<div class="k">${s.k}</div><h3>${s.t}</h3><div class="file">${s.f}</div><p>${(web && s.dw) || s.d}</p><pre><code>${s.c}</code></pre>`;
+  $('dots').innerHTML = list.map((_, j) => `<button aria-label="Passo ${j + 1}" aria-current="${j === i}" data-j="${j}">${j + 1}</button>`).join('');
+  $('prev').disabled = i === 0;
+  $('next').textContent = i === list.length - 1 ? 'Recomeçar' : 'Próximo passo';
+}
+
+$('next').addEventListener('click', () => { i = i === visible().length - 1 ? 0 : i + 1; render(); });
+$('prev').addEventListener('click', () => { if (i > 0) i--; render(); });
+$('dots').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { i = +b.dataset.j; render(); } });
+for (const [id, val] of [['m-el', false], ['m-web', true]]) {
+  $(id).addEventListener('click', () => {
+    web = val; i = 0;
+    $('m-el').setAttribute('aria-pressed', String(!web));
+    $('m-web').setAttribute('aria-pressed', String(web));
+    render();
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input,textarea')) return;
+  if (e.key === 'ArrowRight') $('next').click();
+  if (e.key === 'ArrowLeft') $('prev').click();
+});
+
+$('pecasList').innerHTML = pecas.map((p) => `<article class="peca"><div class="tag">${p.tag}</div><h3>${p.n}</h3><p>${p.d}</p><div class="file" style="font-size:14px;color:var(--mute)">${p.f}</div><div class="like">${p.like}</div></article>`).join('');
+$('cmds').innerHTML = cmds.map(([c, d, t]) => `<tr><td><code>${c}</code></td><td>${d}</td><td>${t}</td></tr>`).join('');
+render();
+}
+</script>
+</body>
+</html>
