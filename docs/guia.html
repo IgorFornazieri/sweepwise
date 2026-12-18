@@ -206,7 +206,8 @@ ul.plain li{margin-bottom:8px}
 ├─ vite.web.config.mts        build da demo web
 ├─ vitest.config.mts          testes
 ├─ electron-builder.yml       instalador .exe
-└─ .github/workflows/ci.yml   testes e deploy no GitHub</code></pre>
+├─ build/icon.png             ícone do programa
+└─ .github/workflows/  ci.yml (testes e demo) e release.yml (instalador)</code></pre>
   </div>
 </section>
 
@@ -257,7 +258,7 @@ const pecas = [
   {n:'Zustand', tag:'Estado global, pequeno e direto', d:'Um objeto com os dados (itens, seleção, carregando) e as funções que mudam esses dados. Cada componente lê só o pedaço de que precisa e se redesenha só quando esse pedaço muda.', like:'Faz o trabalho do <b>NgRx</b>, sem actions, reducers e effects separados: estado e ações ficam juntos.', f:'src/renderer/src/store.ts'},
   {n:'Vitest', tag:'Testes automáticos', d:'Roda funções que conferem se o código faz o que deveria, sem abrir o app. Usa o motor do Vite, então entende TypeScript sem configuração. São 20 testes: regras, limpeza com Lixeira falsa, varredura numa pasta temporária, store e componente.', like:'É o <b>Jasmine + Karma</b>, com a mesma sintaxe: <code>describe</code>, <code>it</code>, <code>expect</code>. O <code>vi.fn()</code> é o <code>jasmine.createSpy()</code>.', f:'arquivos *.test.ts · vitest.config.mts'},
   {n:'Testing Library e jsdom', tag:'Testar componente como um usuário', d:'O jsdom é um navegador de mentira dentro do Node. O Testing Library desenha o componente nele e procura elementos pelo texto ou papel ("o checkbox chamado Cache do npm"), como uma pessoa faria.', like:'Parecido com o <b>TestBed</b> do Angular, mas sem módulo de teste para configurar.', f:'components/ItemList.test.tsx'},
-  {n:'electron-builder', tag:'Gera o instalador', d:'Empacota o app compilado num instalador <code>.exe</code> para Windows, com ícone e opção de escolher a pasta.', like:'Não tem par no Angular web. No mobile seria o passo de gerar o APK.', f:'electron-builder.yml'},
+  {n:'electron-builder', tag:'Gera o instalador', d:'Empacota o app compilado num instalador <code>.exe</code> para Windows, com ícone e opção de escolher a pasta. A cada versão marcada (tag <code>v0.2.0</code>, por exemplo), o GitHub Actions gera o instalador numa máquina Windows e publica na página de Releases.', like:'Não tem par no Angular web. No mobile seria o passo de gerar o APK.', f:'electron-builder.yml · .github/workflows/release.yml'},
   {n:'GitHub Actions e Pages', tag:'Automação a cada push', d:'A cada push, um computador do GitHub instala tudo, confere os tipos, roda os testes e compila a versão web. Se passar, publica a demonstração no GitHub Pages.', like:'Faz o papel do <b>Jenkins</b> que você usou, só que configurado num arquivo dentro do próprio repositório.', f:'.github/workflows/ci.yml'}
 ];
 const cmds = [

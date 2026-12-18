@@ -7,6 +7,7 @@ import { useFaxina } from './store'
 import { SummaryBar } from './components/SummaryBar'
 import { CachePanel } from './components/CachePanel'
 import { StalePanel } from './components/StalePanel'
+import { DemoBanner } from './components/DemoBanner'
 
 export default function App() {
   const tab = useFaxina((s) => s.tab)
@@ -31,6 +32,7 @@ export default function App() {
       </AppBar>
 
       <Container maxWidth="md" sx={{ py: 3 }}>
+        {isDemo && <DemoBanner />}
         <SummaryBar />
         <Tabs value={tab} onChange={(_e, value: ItemKind) => setTab(value)} sx={{ mb: 2 }}>
           <Tab value="cache" label="Caches" />
@@ -39,7 +41,12 @@ export default function App() {
         {tab === 'cache' ? <CachePanel /> : <StalePanel />}
       </Container>
 
-      <Snackbar open={message !== null} autoHideDuration={6000} onClose={dismissMessage} message={message} />
+      <Snackbar
+        open={message !== null}
+        autoHideDuration={6000}
+        onClose={dismissMessage}
+        message={isDemo && message ? `${message} (Demonstração: nada foi apagado de verdade.)` : message}
+      />
     </Box>
   )
 }

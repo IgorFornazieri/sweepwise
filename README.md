@@ -2,6 +2,7 @@
 
 Limpador de disco para Windows. Encontra **caches** (arquivos temporários do Windows, npm, Chrome, Edge, VS Code...) e **pastas paradas** há meses, mostra quanto cada um ocupa e manda o que você escolher para a **Lixeira**. Nada é apagado de vez.
 
+**Baixar para Windows:** [instalador na página de Releases](https://github.com/IgorFornazieri/faxina/releases/latest)  
 **Demonstração no navegador:** https://igorfornazieri.github.io/faxina/ (dados de exemplo, nada é apagado)
 
 ![Tela do Faxina](docs/tela.jpg)
@@ -27,7 +28,7 @@ Limpador de disco para Windows. Encontra **caches** (arquivos temporários do Wi
 | **Zustand** | Estado global da tela (itens, seleção, carregando) |
 | **Vitest + Testing Library** | Testes automáticos das regras, da limpeza, da varredura, da store e de componentes |
 | **GitHub Actions + Pages** | Roda os testes a cada push e publica a demonstração web |
-| **electron-builder** | Gera o instalador `.exe` |
+| **electron-builder** | Gera o instalador `.exe` (o GitHub Actions publica em Releases a cada tag `v*`) |
 
 ## Como rodar
 
@@ -38,6 +39,8 @@ npm test           # roda os testes
 npm run dev:web    # abre só a tela no navegador, com dados de exemplo
 npm run dist:win   # gera o instalador em dist/
 ```
+
+Para lançar uma versão: mude `version` no `package.json`, faça o commit e rode `git tag v0.2.0` e `git push origin v0.2.0`. O GitHub gera o instalador e cria o Release.
 
 ## Estrutura
 

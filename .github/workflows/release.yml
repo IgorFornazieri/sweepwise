@@ -1,0 +1,34 @@
+# Gera o instalador e cria um Release no GitHub quando uma versão é marcada.
+# Para lançar uma versão nova:
+#   1) mude "version" no package.json (ex.: 0.2.0) e faça o commit;
+#   2) git tag v0.2.0  e  git push origin v0.2.0
+# O GitHub então roda isto numa máquina Windows e publica o .exe em Releases.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  instalador-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:win
+      - name: Publicar no Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/Faxina-Setup-*.exe \
+            --title "Faxina $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md
