@@ -1,6 +1,6 @@
 // Varredura do disco (roda no processo principal, que tem Node.js).
 import { fsp } from './fs'
-import { basename, dirname, join, parse } from 'node:path'
+import { basename, dirname, join, parse, win32 } from 'node:path'
 import type { Safety, ScanItem } from '../shared/types'
 import { describeAge, isInsidePath, isProtectedPath, isStale, normalizePath, type SystemFolders } from '../shared/rules'
 import { STALE_PROGRAM_TEXT, STALE_TEXT, type LeftoverType } from '../shared/catalog'
@@ -218,8 +218,10 @@ export class SkippedAreaError extends Error {
 export function isInSkippedArea(folder: string, sys: SystemFolders): boolean {
   const noGo = [sys.windows, ...sys.programFiles, ...(sys.noTouch ?? [])].filter(Boolean)
   if (noGo.some((x) => isInsidePath(folder, x))) return true
-  for (let dir = folder; dirname(dir) !== dir; dir = dirname(dir)) {
-    if (shouldSkip(basename(dir), basename(dirname(dir)))) return true
+  // Caminhos do Windows: usa as regras de caminho do Windows também nos testes no Linux.
+  const { basename: name, dirname: parent } = win32
+  for (let dir = folder; parent(dir) !== dir; dir = parent(dir)) {
+    if (shouldSkip(name(dir), name(parent(dir)))) return true
   }
   return false
 }
