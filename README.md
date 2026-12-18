@@ -49,6 +49,12 @@ src/
   shared/     tipos e regras puras usados pelos dois lados
 ```
 
+## Como foi feito
+
+Projeto desenvolvido em par com o **Claude Code** (IA da Anthropic). A ideia e o que o app precisava fazer vieram de mim; o Claude escreveu o código, os testes e o guia, explicando cada peça pelo caminho. Cada commit marca a coautoria.
+
+O guia em [`docs/guia.html`](docs/guia.html) mostra, passo a passo, o caminho de um clique pela tela, pela ponte (preload) e pelo processo principal, e explica cada tecnologia usada.
+
 ## Licença
 
 MIT
