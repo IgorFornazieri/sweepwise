@@ -4,7 +4,6 @@ import { Box, ButtonBase, Link, Typography, alpha } from '@mui/material'
 import BoltIcon from '@mui/icons-material/BoltRounded'
 import FolderIcon from '@mui/icons-material/FolderOpenRounded'
 import RadarIcon from '@mui/icons-material/RadarRounded'
-import CleaningIcon from '@mui/icons-material/CleaningServicesRounded'
 import DownloadIcon from '@mui/icons-material/DownloadRounded'
 import { formatBytes, totalSize, withoutNested } from '../../../shared/rules'
 import { APP_NAME } from '../brand'
@@ -20,23 +19,20 @@ const NAV: { id: TabId; label: string; icon: ReactNode }[] = [
   { id: 'stale', label: 'Pastas paradas', icon: <FolderIcon fontSize="small" /> }
 ]
 
-export function Logo({ size = 34 }: { size?: number }) {
+/** O ícone do app (o mesmo SVG do instalador e da aba do navegador, em public/icon.svg). */
+export function Logo({ size = 40 }: { size?: number }) {
   return (
     <Box
+      component="img"
+      src="./icon.svg"
+      alt=""
       sx={{
         width: size,
         height: size,
-        borderRadius: `${size * 0.3}px`,
-        display: 'grid',
-        placeItems: 'center',
-        background: ui.gradient,
-        color: '#04140d',
-        boxShadow: `0 0 0 1px ${alpha(ui.mint, 0.4)}, 0 6px 20px -4px ${alpha(ui.green, 0.55)}`,
-        '& svg': { fontSize: size * 0.56 }
+        display: 'block',
+        filter: `drop-shadow(0 6px 14px ${alpha(ui.green, 0.35)})`
       }}
-    >
-      <CleaningIcon />
-    </Box>
+    />
   )
 }
 

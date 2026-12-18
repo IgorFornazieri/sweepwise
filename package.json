@@ -1,6 +1,6 @@
 {
   "name": "sweepwise",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Limpador de disco para Windows: encontra caches e pastas paradas e manda para a Lixeira.",
   "main": "out/main/index.js",
   "author": "Igor Fornazieri",

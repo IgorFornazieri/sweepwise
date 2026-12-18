@@ -10,7 +10,7 @@ Limpador de disco para Windows. Encontra **caches** (Windows, navegadores, Disco
 ## O que ele faz
 
 - **Caches:** mede as pastas de cache conhecidas e esvazia por dentro, mantendo a pasta (o programa dono espera que ela exista).
-- **Varredura completa:** passa pelos discos inteiros (C:, D:...) com andamento ao vivo e botão de cancelar, e junta tudo num lugar só:
+- **Varredura completa:** passa pelos discos inteiros (C:, D:...) com andamento ao vivo e botão de cancelar, e junta tudo num só lugar:
   - caches de um catálogo com 28 tipos (`src/shared/catalog.ts`);
   - `node_modules`, `Library` do Unity e `.godot` de projetos parados (as ferramentas recriam sozinhas);
   - instaladores e arquivos compactados antigos na pasta Downloads;

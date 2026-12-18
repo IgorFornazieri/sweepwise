@@ -62,7 +62,7 @@ export function FullScanPanel() {
     <Box>
       <PageHeader
         overline="Varredura completa"
-        title="Tudo o que dá para limpar, num lugar só"
+        title="Tudo o que dá para limpar num só lugar"
         description="Passa pelos discos inteiros e encontra caches, restos de projetos, downloads antigos e pastas paradas. Pastas do Windows, programas instalados e jogos da Steam ficam de fora."
       />
 
