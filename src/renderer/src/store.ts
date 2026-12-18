@@ -57,6 +57,15 @@ function isCancelled(err: unknown): boolean {
   return String(err).includes('cancelled')
 }
 
+/** O aviso quando a busca de pastas paradas não termina. */
+export function staleErrorMessage(err: unknown): string {
+  if (isCancelled(err)) return 'Busca cancelada.'
+  if (String(err).includes('inside-project')) {
+    return 'Essa pasta faz parte de um projeto (tem .git). Escolha a pasta de cima: o projeto é avaliado inteiro, nunca em pedaços.'
+  }
+  return 'Não foi possível ler essa pasta.'
+}
+
 /** Monta o aviso depois de uma limpeza. */
 export function cleanMessage(results: CleanResult[]): string {
   const freed = results.reduce((sum, r) => sum + r.freedBytes, 0)
@@ -158,7 +167,7 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
         try {
           replaceList('stale', await sweepwiseApi.scanStale(folder, months))
         } catch (err) {
-          set({ message: isCancelled(err) ? 'Busca cancelada.' : 'Não foi possível ler essa pasta.' })
+          set({ message: staleErrorMessage(err) })
         } finally {
           set({ busy: null })
         }

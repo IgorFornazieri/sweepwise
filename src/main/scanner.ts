@@ -1,14 +1,28 @@
 // Varredura do disco (roda no processo principal, que tem Node.js).
 import { fsp } from './fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join, parse } from 'node:path'
 import type { Safety, ScanItem } from '../shared/types'
 import { describeAge, isProtectedPath, isStale, normalizePath, type SystemFolders } from '../shared/rules'
 import { STALE_TEXT, type LeftoverType } from '../shared/catalog'
+import { shouldSkip } from './skipRules'
 
 export interface FolderStats {
   sizeBytes: number
   fileCount: number
   newestMtime: number
+  /**
+   * Alguma subpasta foi pulada por `stopAt` ou não pôde ser lida. Uma pasta
+   * incompleta não vira sugestão: levaria junto o que não foi olhado.
+   */
+  incomplete?: boolean
+}
+
+export interface MeasureOptions {
+  signal?: AbortSignal
+  /** Deixa de fora subpastas (ex.: node_modules), sem medir nem datar. */
+  skipDir?: (name: string, siblings: Set<string>) => boolean
+  /** Não entra nesta subpasta e marca o resultado como incompleto (ex.: steamapps). */
+  stopAt?: (fullPath: string, name: string, parentName: string) => boolean
 }
 
 /** A busca foi cancelada pelo usuário. A tela reconhece pela mensagem "cancelled". */
@@ -57,13 +71,10 @@ export const isLeftoverDir = (name: string, siblings: Set<string>): boolean => l
  * Soma o tamanho de tudo dentro de uma pasta e acha a data do arquivo mais novo.
  * - Não segue atalhos/junções (evita contar duas vezes ou entrar em loop).
  * - Ignora o que não consegue ler (sem permissão, arquivo em uso).
- * - `skipDir` deixa de fora subpastas (ex.: node_modules), sem medir nem datar.
+ * - Ver MeasureOptions para pular subpastas.
  */
-export async function measureFolder(
-  dir: string,
-  signal?: AbortSignal,
-  skipDir?: (name: string, siblings: Set<string>) => boolean
-): Promise<FolderStats> {
+export async function measureFolder(dir: string, options: MeasureOptions = {}): Promise<FolderStats> {
+  const { signal, skipDir, stopAt } = options
   const stats: FolderStats = { sizeBytes: 0, fileCount: 0, newestMtime: 0 }
   const pending: string[] = []
 
@@ -73,6 +84,7 @@ export async function measureFolder(
     try {
       names = await fsp.readdir(current)
     } catch {
+      if (current !== dir) stats.incomplete = true
       return
     }
     const siblings = skipDir ? new Set(names.map((n) => n.toLowerCase())) : new Set<string>()
@@ -82,7 +94,8 @@ export async function measureFolder(
         const info = await fsp.lstat(full)
         if (info.isSymbolicLink()) continue
         if (info.isDirectory()) {
-          if (!skipDir?.(name, siblings)) pending.push(full)
+          if (stopAt?.(full, name, basename(current))) stats.incomplete = true
+          else if (!skipDir?.(name, siblings)) pending.push(full)
         } else {
           stats.sizeBytes += info.size
           stats.fileCount++
@@ -122,7 +135,7 @@ export interface FoundCache {
 export async function scanCaches(caches: FoundCache[], signal?: AbortSignal): Promise<ScanItem[]> {
   const items = await Promise.all(
     caches.map(async (c): Promise<ScanItem> => {
-      const s = await measureFolder(c.path, signal)
+      const s = await measureFolder(c.path, { signal })
       return {
         id: c.path,
         kind: 'cache',
@@ -167,7 +180,37 @@ export interface ScanStaleOptions {
   cachePaths?: Set<string>
 }
 
-/** Olha as subpastas de `folder` e devolve as que não mudam há `months` meses. */
+/** A pasta escolhida é um projeto git ou fica dentro de um? */
+export class InsideProjectError extends Error {
+  constructor() {
+    super('inside-project')
+  }
+}
+
+async function exists(path: string): Promise<boolean> {
+  return fsp.lstat(path).then(
+    () => true,
+    () => false
+  )
+}
+
+/** Procura um .git na própria pasta e nas de cima, até a raiz do disco. */
+export async function isInsideProject(folder: string): Promise<boolean> {
+  const root = parse(folder).root
+  for (let dir = folder; ; dir = dirname(dir)) {
+    if (await exists(join(dir, '.git'))) return true
+    if (dir === root || dirname(dir) === dir) return false
+  }
+}
+
+/**
+ * Olha as subpastas de `folder` e devolve as que não mudam há `months` meses.
+ * Segue as mesmas regras da varredura completa:
+ * - não entra no que ela pula (steamapps, AppData, caches, programas instalados...)
+ *   e não sugere a pasta que contém algo pulado ou ilegível;
+ * - não avalia partes de um projeto: dentro de um repositório git, apagar o .git
+ *   ou parte dos Assets estraga o projeto (rejeita com InsideProjectError).
+ */
 export async function scanStale(
   folder: string,
   months: number,
@@ -175,17 +218,24 @@ export async function scanStale(
   options: ScanStaleOptions = {}
 ): Promise<ScanItem[]> {
   const now = options.now ?? Date.now()
+  if (await isInsideProject(folder)) throw new InsideProjectError()
+  const noTouch = new Set((sys.noTouch ?? []).map(normalizePath))
+  const blocked = (full: string, name: string, parentName: string) => {
+    const key = normalizePath(full)
+    return shouldSkip(name, parentName) || options.cachePaths?.has(key) === true || noTouch.has(key)
+  }
+
   const entries = await fsp.readdir(folder, { withFileTypes: true })
   const dirs = entries
     .filter((e) => e.isDirectory() && !e.isSymbolicLink())
     .map((e) => join(folder, e.name))
-    .filter((p) => !isProtectedPath(p, sys) && !options.cachePaths?.has(normalizePath(p)))
+    .filter((p) => !isProtectedPath(p, sys) && !blocked(p, basename(p), basename(folder)))
 
   const items: ScanItem[] = []
   for (const dir of dirs) {
-    const s = await measureFolder(dir, options.signal)
+    const s = await measureFolder(dir, { signal: options.signal, stopAt: blocked })
     if (options.signal?.aborted) throw new CancelledError()
-    if (s.sizeBytes > 0 && isStale(s.newestMtime, now, months)) items.push(staleItem(dir, s, now))
+    if (!s.incomplete && s.sizeBytes > 0 && isStale(s.newestMtime, now, months)) items.push(staleItem(dir, s, now))
   }
   return items.sort((a, b) => b.sizeBytes - a.sizeBytes)
 }

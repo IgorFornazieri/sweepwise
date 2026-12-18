@@ -51,13 +51,20 @@ function cachePathSet(): Set<string> {
   return new Set(knownCaches().map((c) => normalizePath(c.path)))
 }
 
-// Só pode ser limpo o que apareceu numa varredura. Se a tela pedir para
-// limpar um caminho qualquer, o pedido é ignorado.
-const allowed = new Map<string, ScanItem>()
+// Só pode ser limpo o que apareceu numa busca. Se a tela pedir para limpar
+// um caminho qualquer, o pedido é ignorado. Cada aba guarda só o resultado da
+// última busca dela: uma busca nova substitui a anterior.
+type Source = 'cache' | 'stale' | 'full'
+const found: Record<Source, Map<string, ScanItem>> = { cache: new Map(), stale: new Map(), full: new Map() }
 
-function remember(items: ScanItem[]): ScanItem[] {
-  for (const item of items) allowed.set(item.id, item)
+function remember(source: Source, items: ScanItem[]): ScanItem[] {
+  found[source] = new Map(items.map((item) => [item.id, item]))
   return items
+}
+
+/** Tudo que pode ser limpo agora, de todas as abas. */
+function allowed(): Map<string, ScanItem> {
+  return new Map([...found.cache, ...found.stale, ...found.full])
 }
 
 // Pastas que o usuário escolheu na janela do Windows. "Pastas paradas" só
@@ -86,7 +93,7 @@ export function registerIpc(): void {
   // Começa a ler a lista de programas instalados já na abertura do app.
   void installedAppDirs()
 
-  ipcMain.handle('scan:caches', async () => remember(await scanCaches(knownCaches())))
+  ipcMain.handle('scan:caches', async () => remember('cache', await scanCaches(knownCaches())))
 
   ipcMain.handle('dialog:pickFolder', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)
@@ -103,7 +110,7 @@ export function registerIpc(): void {
     const controller = startRun()
     try {
       const sys = await systemFolders()
-      return remember(await scanStale(folder, months, sys, { signal: controller.signal, cachePaths: cachePathSet() }))
+      return remember('stale', await scanStale(folder, months, sys, { signal: controller.signal, cachePaths: cachePathSet() }))
     } finally {
       endRun(controller)
     }
@@ -130,7 +137,7 @@ export function registerIpc(): void {
           }
         }
       )
-      return remember(items)
+      return remember('full', items)
     } finally {
       endRun(controller)
     }
@@ -140,7 +147,7 @@ export function registerIpc(): void {
 
   ipcMain.handle('clean', async (_event, ids: string[]): Promise<CleanResult[]> => {
     if (!Array.isArray(ids)) return []
-    const items = cleanableItems(ids, allowed, await systemFolders(), cachePathSet())
+    const items = cleanableItems(ids, allowed(), await systemFolders(), cachePathSet())
     const results = await cleanItems(items, {
       trash: (p) => shell.trashItem(p),
       listChildren: async (dir) => (await readdir(dir)).map((name) => join(dir, name)),
@@ -149,13 +156,13 @@ export function registerIpc(): void {
     })
     // O que foi limpo sai da lista; o que sobrou fica com o tamanho certo,
     // e as pastas que continham algo limpo perdem o espaço liberado.
-    const updated = afterClean([...allowed.values()], items, results)
-    allowed.clear()
-    remember(updated)
+    for (const source of ['cache', 'stale', 'full'] as const) {
+      remember(source, afterClean([...found[source].values()], items, results))
+    }
     return results
   })
 
   ipcMain.handle('showInFolder', (_event, path: string) => {
-    if (allowed.has(path)) shell.showItemInFolder(path)
+    if (allowed().has(path)) shell.showItemInFolder(path)
   })
 }

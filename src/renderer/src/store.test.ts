@@ -2,7 +2,7 @@
 // Não precisa desenhar tela: chamamos as ações e olhamos o estado.
 import { describe, expect, it } from 'vitest'
 import { createDemoApi } from './demoApi'
-import { cleanMessage, createSweepwiseStore, selectedItems } from './store'
+import { cleanMessage, createSweepwiseStore, selectedItems, staleErrorMessage } from './store'
 
 function setup() {
   const store = createSweepwiseStore(createDemoApi(Date.now(), 0))
@@ -160,5 +160,12 @@ describe('store: casos da revisão', () => {
     expect(msg).toContain('1 KB foram para a Lixeira')
     expect(msg).toContain('2 arquivo(s) ficaram')
     expect(msg).toContain('1 item(ns) mudaram depois da busca')
+  })
+})
+
+describe('store: aviso de Pastas paradas', () => {
+  it('explica quando a pasta escolhida faz parte de um projeto', () => {
+    expect(staleErrorMessage(new Error('inside-project'))).toContain('faz parte de um projeto')
+    expect(staleErrorMessage(new Error('cancelled'))).toBe('Busca cancelada.')
   })
 })

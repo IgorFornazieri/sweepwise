@@ -32,7 +32,7 @@ export async function unchangedSinceScan(item: ScanItem): Promise<boolean> {
     if (info.isFile()) return fileActivity(info) <= guard.newest + TOLERANCE_MS
 
     const skip = guard.skipLeftovers ? isLeftoverDir : undefined
-    const root = await measureFolder(guard.root, undefined, skip)
+    const root = await measureFolder(guard.root, { skipDir: skip })
     if (root.newestMtime > guard.newest + TOLERANCE_MS) return false
 
     // Resto de projeto: o próprio node_modules também não pode ter mudado.

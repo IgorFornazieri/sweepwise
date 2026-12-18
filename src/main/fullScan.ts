@@ -9,47 +9,9 @@ import type { FullScanOptions, FullScanProgress, ScanItem } from '../shared/type
 import { describeAge, isInsidePath, isProtectedPath, normalizePath, staleCutoff, type SystemFolders } from '../shared/rules'
 import { DOWNLOAD_EXTENSIONS, DOWNLOAD_TEXT, LEFTOVER_TEXT } from '../shared/catalog'
 import { CancelledError, fileActivity, leftoverType, measureFolder, scanCaches, staleItem, type FoundCache } from './scanner'
+import { shouldSkip } from './skipRules'
 
 export { CancelledError }
-
-/**
- * Pastas em que a varredura nem entra: sistema, programas, jogos gerenciados
- * por lojas e pastas de extensões de editores. A pasta que contém uma delas
- * também não vira sugestão, porque iria junto para a Lixeira.
- */
-const SKIP_NAMES = new Set([
-  'windows',
-  'program files',
-  'program files (x86)',
-  'programdata',
-  'system volume information',
-  'recovery',
-  'config.msi',
-  'msocache',
-  'perflogs',
-  'windowsapps',
-  'wpsystem',
-  'appdata', // os caches de dentro dela já vêm do catálogo
-  'steamapps', // jogos da Steam: desinstale pela Steam, não apagando a pasta
-  'steamlibrary',
-  'epic games',
-  'riot games',
-  'gog games',
-  'gog galaxy',
-  'xboxgames',
-  'ea games',
-  'ubisoft game launcher',
-  '.p2' // plugins do Eclipse
-])
-
-/** Pastas de editores cujas extensões trazem node_modules e package.json próprios. */
-const EDITOR_DIRS = new Set(['.vscode', '.vscode-insiders', '.cursor', '.windsurf'])
-
-function shouldSkip(name: string, parentName: string): boolean {
-  const n = name.toLowerCase()
-  if (n === 'extensions' && EDITOR_DIRS.has(parentName.toLowerCase())) return true
-  return SKIP_NAMES.has(n) || n.startsWith('$') || n.startsWith('onedrive')
-}
 
 const MB = 1024 * 1024
 
@@ -184,7 +146,7 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
 
       const type = leftoverType(e.name, names)
       if (type) {
-        const s = await measureFolder(full, deps.signal)
+        const s = await measureFolder(full, { signal: deps.signal })
         size += s.sizeBytes
         files += s.fileCount
         progress.files += s.fileCount
