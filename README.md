@@ -2,7 +2,7 @@
 
 Limpador de disco para Windows. Encontra **caches** (arquivos temporários do Windows, npm, Chrome, Edge, VS Code...) e **pastas paradas** há meses, mostra quanto cada um ocupa e manda o que você escolher para a **Lixeira**. Nada é apagado de vez.
 
-**Demonstração no navegador:** https://SEU-USUARIO.github.io/faxina/ (dados de exemplo, nada é apagado)
+**Demonstração no navegador:** https://igorfornazieri.github.io/faxina/ (dados de exemplo, nada é apagado)
 
 ![Tela do Faxina](docs/tela.jpg)
 
