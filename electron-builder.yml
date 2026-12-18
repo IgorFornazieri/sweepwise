@@ -1,0 +1,13 @@
+# electron-builder: empacota o app num instalador .exe (npm run dist:win).
+appId: dev.faxina.app
+productName: Faxina
+directories:
+  output: dist
+files:
+  - out/**/*
+  - package.json
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
