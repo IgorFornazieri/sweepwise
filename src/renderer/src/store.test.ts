@@ -1,6 +1,7 @@
 // Testa a store do Zustand com a API de demonstração (sem espera).
 // Não precisa desenhar tela: chamamos as ações e olhamos o estado.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { appError } from '../../shared/errors'
 import { createDemoApi } from './demoApi'
 import { cleanMessage, createSweepwiseStore, selectedItems, staleErrorMessage } from './store'
 
@@ -43,15 +44,14 @@ describe('store', () => {
     expect(s.message).toContain('foram para a Lixeira')
   })
 
-  it('filtra pastas paradas pelo número de meses', async () => {
-    const store = setup()
+  it('pede as pastas paradas com o prazo escolhido (#61)', async () => {
+    const api = createDemoApi(Date.now(), 0)
+    const scanStale = vi.spyOn(api, 'scanStale')
+    const store = createSweepwiseStore(api)
     await store.getState().pickFolder()
     store.getState().setMonths(24)
     await store.getState().scanStale()
-    const longos = store.getState().lists.stale.length
-    store.getState().setMonths(3)
-    await store.getState().scanStale()
-    expect(store.getState().lists.stale.length).toBeGreaterThan(longos)
+    expect(scanStale).toHaveBeenCalledWith(store.getState().folder, 24)
   })
 })
 
@@ -79,7 +79,7 @@ describe('store: varredura completa', () => {
     expect(s.progress).toBeNull()
   })
 
-  it('cada sugestão traz o que é e o que acontece se apagar', async () => {
+  it('a demonstração traz em cada sugestão o que é e o que acontece se apagar (#61)', async () => {
     const store = setup()
     await store.getState().loadDrives()
     await store.getState().startFullScan()
@@ -152,20 +152,31 @@ describe('store: casos da revisão', () => {
     expect(store.getState().busy).toBeNull()
   })
 
-  it('o aviso conta falhas e itens recusados', () => {
+  it('o aviso separa arquivos de cache que ficaram, itens inteiros que ficaram e recusados (#67)', () => {
     const msg = cleanMessage([
       { id: 'a', ok: false, trashed: 1, failed: 2, freedBytes: 1024 },
+      { id: 'c', ok: false, trashed: 0, failed: 1, freedBytes: 0, wholeItem: true },
       { id: 'b', ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true }
     ])
     expect(msg).toContain('1 KB foram para a Lixeira')
-    expect(msg).toContain('2 arquivo(s) ficaram')
+    expect(msg).toContain('2 arquivo(s) de cache ficaram')
+    expect(msg).toContain('1 item(ns) não puderam ir para a Lixeira')
     expect(msg).toContain('1 item(ns) não foram limpos')
   })
 })
 
 describe('store: aviso de Pastas paradas', () => {
-  it('explica quando a pasta escolhida faz parte de um projeto', () => {
-    expect(staleErrorMessage(new Error('inside-project'))).toContain('faz parte de um projeto')
-    expect(staleErrorMessage(new Error('cancelled'))).toBe('Busca cancelada.')
+  it('reconhece os códigos de erro do processo principal', () => {
+    const viaIpc = (code: Parameters<typeof appError>[0]) =>
+      new Error(`Error invoking remote method 'stale:scan': ${appError(code).message}`)
+    expect(staleErrorMessage(viaIpc('inside-project'))).toContain('faz parte de um projeto')
+    expect(staleErrorMessage(viaIpc('cancelled'))).toBe('Busca cancelada.')
+    expect(staleErrorMessage(viaIpc('not-picked'))).toContain('Escolher pasta')
+  })
+
+  it('um erro de disco com "cancelled" no caminho não vira "Busca cancelada" (#44)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const err = new Error("EACCES: permission denied, scandir 'D:\\backup-cancelled'")
+    expect(staleErrorMessage(err)).toBe('Não foi possível ler essa pasta.')
   })
 })

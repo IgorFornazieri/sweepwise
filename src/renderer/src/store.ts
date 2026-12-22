@@ -2,12 +2,12 @@
 // Qualquer componente lê daqui com useSweepwise((s) => s.algumaCoisa) e só
 // redesenha quando aquela "algumaCoisa" muda.
 import { create } from 'zustand'
-import type { CleanResult, DriveInfo, SweepwiseApi, FullScanProgress, ScanItem } from '../../shared/types'
+import type { CleanResult, DriveInfo, SweepwiseApi, FullScanProgress, ScanItem, TabId } from '../../shared/types'
 import { afterClean, formatBytes, withoutNested } from '../../shared/rules'
+import { errorCode, type ErrorCode } from '../../shared/errors'
 import { api } from './api'
 
-/** As três abas da tela. */
-export type TabId = 'cache' | 'stale' | 'full'
+export type { TabId }
 
 export interface SweepwiseState {
   tab: TabId
@@ -19,7 +19,8 @@ export interface SweepwiseState {
   months: number
   /** ids marcados com o checkbox */
   selected: string[]
-  busy: 'scan' | 'stale' | 'clean' | 'full' | null
+  /** O que está rodando agora: a busca de uma aba ou a limpeza. */
+  busy: TabId | 'clean' | null
   message: string | null
   // varredura completa
   drives: DriveInfo[]
@@ -43,6 +44,8 @@ export interface SweepwiseState {
   /** Cancela a busca em andamento (varredura completa ou pastas paradas). */
   cancelScan: () => Promise<void>
   clean: () => Promise<void>
+  /** Abre a pasta do item no Explorer (no app de verdade). */
+  showInFolder: (path: string) => Promise<void>
   dismissMessage: () => void
 }
 
@@ -53,30 +56,45 @@ export function allItems(s: Pick<SweepwiseState, 'lists'>): ScanItem[] {
   return [...seen.values()]
 }
 
-function isCancelled(err: unknown): boolean {
-  return String(err).includes('cancelled')
+/** As frases para os códigos de erro do processo principal (ver shared/errors.ts). */
+const ERROR_TEXT: Record<ErrorCode, string> = {
+  cancelled: 'Busca cancelada.',
+  'inside-project':
+    'Essa pasta faz parte de um projeto (tem .git ou é um monorepo). Escolha a pasta de cima: o projeto é avaliado inteiro, nunca em pedaços.',
+  'skipped-area': 'O Sweepwise não procura dentro dessa pasta: é do sistema, de programas, de jogos ou de dados de apps.',
+  'not-picked': 'Escolha a pasta de novo pelo botão "Escolher pasta".',
+  'invalid-months': 'Escolha um dos prazos da lista.',
+  'invalid-options': 'Marque pelo menos um disco.',
+  'apps-unavailable':
+    'Não deu para ler a lista de programas instalados do Windows. Sem ela, o Sweepwise não procura nem limpa, para não sugerir a pasta de um programa. Tente de novo.',
+  busy: 'Espere a busca ou a limpeza em andamento terminar.'
+}
+
+/** Transforma um erro em aviso. Erro inesperado também vai para o console (Ctrl+Shift+I). */
+export function errorMessage(err: unknown, fallback: string): string {
+  const code = errorCode(err)
+  if (code) return ERROR_TEXT[code]
+  console.error(err)
+  return fallback
 }
 
 /** O aviso quando a busca de pastas paradas não termina. */
 export function staleErrorMessage(err: unknown): string {
-  if (isCancelled(err)) return 'Busca cancelada.'
-  if (String(err).includes('inside-project')) {
-    return 'Essa pasta faz parte de um projeto (tem .git). Escolha a pasta de cima: o projeto é avaliado inteiro, nunca em pedaços.'
-  }
-  if (String(err).includes('skipped-area')) {
-    return 'O Sweepwise não procura dentro dessa pasta: é do sistema, de programas, de jogos ou de dados de apps.'
-  }
-  return 'Não foi possível ler essa pasta.'
+  return errorMessage(err, 'Não foi possível ler essa pasta.')
 }
 
 /** Monta o aviso depois de uma limpeza. */
 export function cleanMessage(results: CleanResult[]): string {
   const freed = results.reduce((sum, r) => sum + r.freedBytes, 0)
-  const failed = results.reduce((sum, r) => sum + r.failed, 0)
+  const wholeFailed = results.filter((r) => r.wholeItem && r.failed > 0).length
+  const filesFailed = results.filter((r) => !r.wholeItem).reduce((sum, r) => sum + r.failed, 0)
   const refused = results.filter((r) => r.refused).length
   return (
     `${formatBytes(freed)} foram para a Lixeira.` +
-    (failed > 0 ? ` ${failed} arquivo(s) ficaram: estavam em uso ou sem permissão.` : '') +
+    (wholeFailed > 0
+      ? ` ${wholeFailed} item(ns) não puderam ir para a Lixeira (em uso, sem permissão ou sem Lixeira nesse disco).`
+      : '') +
+    (filesFailed > 0 ? ` ${filesFailed} arquivo(s) de cache ficaram: estavam em uso ou sem permissão.` : '') +
     (refused > 0 ? ` ${refused} item(ns) não foram limpos: mudaram depois da busca ou são protegidos. Procure de novo.` : '')
   )
 }
@@ -90,19 +108,18 @@ export function selectedItems(s: Pick<SweepwiseState, 'lists' | 'selected'>): Sc
  * Cria a store recebendo a API. O app usa a API real (ou a demo);
  * os testes passam uma API falsa e conferem o resultado.
  */
+/** Troca a lista de uma aba e tira da seleção o que sumiu (de todas as abas). */
+function withList(s: Pick<SweepwiseState, 'lists' | 'selected'>, tab: TabId, items: ScanItem[]) {
+  const lists = { ...s.lists, [tab]: items }
+  const stillThere = new Set(allItems({ lists }).map((i) => i.id))
+  return { lists, selected: s.selected.filter((id) => stillThere.has(id)) }
+}
+
 export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
   return create<SweepwiseState>()((set, get) => {
-    /** Troca a lista de uma aba e desmarca o que sumiu dela. */
+    /** Guarda o resultado da busca de uma aba. */
     function replaceList(tab: TabId, items: ScanItem[]) {
-      set((s) => {
-        const lists = { ...s.lists, [tab]: items }
-        const stillThere = new Set(allItems({ lists }).map((i) => i.id))
-        return {
-          lists,
-          scanned: { ...s.scanned, [tab]: true },
-          selected: s.selected.filter((id) => stillThere.has(id))
-        }
-      })
+      set((s) => ({ ...withList(s, tab, items), scanned: { ...s.scanned, [tab]: true } }))
     }
 
     return {
@@ -140,24 +157,15 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
         const folder = await sweepwiseApi.pickFolder()
         if (!folder || folder === get().folder) return
         // Pasta nova: os resultados da anterior somem (e saem da seleção).
-        set((s) => {
-          const lists = { ...s.lists, stale: [] }
-          const stillThere = new Set(allItems({ lists }).map((i) => i.id))
-          return {
-            folder,
-            lists,
-            scanned: { ...s.scanned, stale: false },
-            selected: s.selected.filter((id) => stillThere.has(id))
-          }
-        })
+        set((s) => ({ ...withList(s, 'stale', []), folder, scanned: { ...s.scanned, stale: false } }))
       },
 
       scanCaches: async () => {
-        set({ busy: 'scan' })
+        set({ busy: 'cache' })
         try {
           replaceList('cache', await sweepwiseApi.scanCaches())
-        } catch {
-          set({ message: 'Não foi possível procurar os caches.' })
+        } catch (err) {
+          set({ message: errorMessage(err, 'Não foi possível procurar os caches.') })
         } finally {
           set({ busy: null })
         }
@@ -194,7 +202,7 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
         try {
           replaceList('full', await sweepwiseApi.fullScan({ roots, months, minBytes }))
         } catch (err) {
-          set({ message: isCancelled(err) ? 'Varredura cancelada.' : 'A varredura parou por um erro.' })
+          set({ message: errorCode(err) === 'cancelled' ? 'Varredura cancelada.' : errorMessage(err, 'A varredura parou por um erro.') })
         } finally {
           stopListening()
           set({ busy: null, progress: null })
@@ -219,11 +227,15 @@ export function createSweepwiseStore(sweepwiseApi: SweepwiseApi) {
             selected: [],
             message: cleanMessage(results)
           }))
-        } catch {
-          set({ message: 'Algo deu errado na limpeza.' })
+        } catch (err) {
+          set({ message: errorMessage(err, 'Algo deu errado na limpeza.') })
         } finally {
           set({ busy: null })
         }
+      },
+
+      showInFolder: async (path) => {
+        await sweepwiseApi.showInFolder(path)
       },
 
       dismissMessage: () => set({ message: null })

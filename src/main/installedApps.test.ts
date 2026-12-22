@@ -25,4 +25,9 @@ describe('parseUninstallOutput', () => {
     )
     expect(parseUninstallOutput(output)).toEqual(['D:\\Upscayl', 'D:\\FLStudio', 'D:\\QBitTorrent'])
   })
+
+  it('sobe das subpastas típicas (bin, x64...) para a pasta do programa (#22)', () => {
+    const output = out('U\t"D:\\Games\\Foo\\bin\\uninstall.exe"', 'I\tD:\\Games\\Bar\\Binaries\\Win64\\bar.exe,0')
+    expect(parseUninstallOutput(output)).toEqual(['D:\\Games\\Foo', 'D:\\Games\\Bar'])
+  })
 })

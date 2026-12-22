@@ -1,6 +1,6 @@
 // Peças visuais pequenas, reaproveitadas pelas telas.
 import type { CSSProperties, ReactNode } from 'react'
-import { Box, Typography, alpha } from '@mui/material'
+import { Box, Typography, alpha, type SxProps, type Theme } from '@mui/material'
 import BoltIcon from '@mui/icons-material/BoltRounded'
 import CodeIcon from '@mui/icons-material/DataObjectRounded'
 import DownloadIcon from '@mui/icons-material/SaveAltRounded'
@@ -11,6 +11,9 @@ import { ui } from '../theme'
 /** Partes da tela que servem para arrastar a janela (a barra de título é nossa). */
 export const dragRegion = { WebkitAppRegion: 'drag' } as CSSProperties
 export const noDrag = { WebkitAppRegion: 'no-drag' } as CSSProperties
+
+/** A ordem em que os selos aparecem (de "pode ir" para "confira"). */
+export const SAFETY_ORDER = ['safe', 'caution', 'decide'] as const satisfies readonly Safety[]
 
 export const SAFETY: Record<Safety, { label: string; color: string }> = {
   safe: { label: 'Seguro', color: ui.green },
@@ -75,17 +78,16 @@ export function KindIcon({ kind, safety }: { kind: ItemKind; safety: Safety }) {
 }
 
 /** Texto com o degradê da marca. */
-export function GradientText({ children, sx }: { children: ReactNode; sx?: object }) {
+export function GradientText({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }) {
   return (
     <Box
       component="span"
-      sx={{
+      sx={[{
         background: ui.gradient,
         WebkitBackgroundClip: 'text',
         backgroundClip: 'text',
-        color: 'transparent',
-        ...sx
-      }}
+        color: 'transparent'
+      }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       {children}
     </Box>

@@ -174,8 +174,9 @@ ul.plain li{margin-bottom:8px}
     </div>
     <ul class="plain">
       <li><b>Lixeira, nunca apagar de vez.</b> A limpeza usa <code>shell.trashItem</code> do Electron; tudo pode ser restaurado. (<code>src/main/cleaner.ts</code>)</li>
-      <li><b>Pastas proibidas.</b> Raiz do disco, Windows, Arquivos de Programas, OneDrive, programas instalados (lidos do registro) e as pastas pessoais, mesmo movidas para outro disco, são recusados pela função <code>isProtectedPath</code>, que tem testes próprios. Logo antes de limpar, <code>changeGuard.ts</code> mede cada pasta de novo e recusa se algo mudou depois da busca. (<code>src/shared/rules.ts</code>)</li>
-      <li><b>Só o que foi encontrado.</b> O processo principal guarda o resultado de cada varredura e só limpa itens dessa lista. Se a tela mandar um caminho qualquer, ele é ignorado. (<code>src/main/ipc.ts</code>)</li>
+      <li><b>Pastas proibidas.</b> Raiz do disco, Windows, Arquivos de Programas, OneDrive, programas instalados (lidos do registro) e as pastas pessoais, mesmo movidas para outro disco, são recusados pela função <code>isProtectedPath</code>, que tem testes próprios. Logo antes de limpar, <code>changeGuard.ts</code> mede cada pasta de novo, com as mesmas regras da busca, e confere o caminho real: recusa se algo apareceu ou foi movido para dentro, ou se uma pasta do caminho virou atalho para outro lugar. (<code>src/shared/rules.ts</code>, <code>src/main/changeGuard.ts</code>)</li>
+      <li><b>Só o que foi encontrado.</b> O processo principal guarda o resultado da última busca de cada aba e só limpa itens dessas listas. Se a tela mandar um caminho qualquer, ele volta como "recusado". Pastas paradas só procura na pasta escolhida na janela do Windows. Essas travas ficam em <code>session.ts</code>, que não depende do Electron, e são testadas de ponta a ponta em <code>session.test.ts</code>; o <code>ipc.ts</code> só liga a sessão aos canais. (<code>src/main/session.ts</code>)</li>
+      <li><b>Tudo que chega da tela é conferido.</b> Prazos, discos e ids passam por <code>validate.ts</code> antes de qualquer coisa. Os erros voltam como códigos (<code>sweepwise:cancelled</code>, <code>sweepwise:not-picked</code>...), não como texto solto. (<code>src/shared/errors.ts</code>)</li>
       <li><b>Tela isolada.</b> Com <code>contextIsolation</code> e <code>sandbox</code>, a tela não tem Node.js; ela só enxerga as funções que o preload expõe. (<code>src/main/index.ts</code>)</li>
     </ul>
   </div>
@@ -185,14 +186,14 @@ ul.plain li{margin-bottom:8px}
   <div class="wrap two">
     <div>
       <h2>A varredura completa</h2>
-      <p>A terceira aba passa pelos discos inteiros. Ela usa três ideias que as outras abas não precisavam.</p>
+      <p>A primeira aba passa pelos discos inteiros. Ela usa algumas ideias que as outras abas não precisam.</p>
     </div>
     <ul class="plain">
-      <li><b>O processo principal fala sem ser perguntado.</b> Até aqui era pergunta e resposta (<code>invoke</code> / <code>handle</code>, como uma chamada HTTP). O andamento é o contrário: o processo principal manda <code>event.sender.send('fullscan:progress', p)</code> várias vezes, e a tela fica ouvindo com <code>ipcRenderer.on</code>, como um Observable do RxJS que você assina e depois cancela a inscrição. Os avisos saem no máximo a cada 200 ms, para não afogar a tela. (<code>src/preload/index.ts</code>, <code>src/main/ipc.ts</code>)</li>
+      <li><b>O processo principal fala sem ser perguntado.</b> Até aqui era pergunta e resposta (<code>invoke</code> / <code>handle</code>, como uma chamada HTTP). O andamento é o contrário: o processo principal manda <code>event.sender.send('full:progress', p)</code> várias vezes, e a tela fica ouvindo com <code>ipcRenderer.on</code>, como um Observable do RxJS que você assina e depois cancela a inscrição. Os avisos saem no máximo a cada 200 ms, para não afogar a tela. (<code>src/preload/index.ts</code>, <code>src/main/ipc.ts</code>)</li>
       <li><b>Cancelar com AbortController.</b> É o mesmo objeto que cancela um <code>fetch</code>. O botão Cancelar chama <code>abort()</code>, e a varredura confere <code>signal.aborted</code> em cada pasta antes de seguir. (<code>src/main/fullScan.ts</code>)</li>
-      <li><b>Recursão que sobe a resposta.</b> Cada pasta devolve para a de cima o tamanho e a data do arquivo mais novo. Se a pasta inteira está parada e é grande, ela vira uma sugestão só e substitui as de dentro: aparece <code>Fotos2019</code>, não cada mês. <code>node_modules</code> não conta como "uso" do projeto, então um projeto parado tem o node_modules sugerido como "Seguro".</li>
-      <li><b>Catálogo como dado, não como código.</b> Os 28 caches conhecidos, com "o que é" e "se apagar", ficam numa lista em <code>src/shared/catalog.ts</code>. Os dois lados usam o mesmo texto: o processo principal para procurar, a demonstração para mostrar. Para ensinar um cache novo ao app, basta uma linha a mais. Um teste confere que toda entrada tem as duas explicações.</li>
-      <li><b>Etiquetas de segurança.</b> Cada item é <i>Seguro</i>, <i>Atenção</i> (ex.: shaders, que os jogos recompilam) ou <i>Você decide</i> (pastas pessoais). A confirmação antes de limpar lembra quantos itens de cada tipo estão marcados.</li>
+      <li><b>Recursão que sobe a resposta.</b> Cada pasta devolve para a de cima o tamanho e a data do arquivo mais novo. Se a pasta inteira está parada e é grande, ela vira uma sugestão só e substitui as de dentro: aparece <code>Fotos2019</code>, não cada mês. A data de cada pasta também conta, então uma pasta montada ontem com fotos antigas não aparece. <code>node_modules</code> não conta como "uso" do projeto, então um projeto parado tem o node_modules sugerido como "Atenção" (o <code>npm install</code> baixa tudo de novo).</li>
+      <li><b>Catálogo como dado, não como código.</b> Os caches conhecidos, com "o que é" e "se apagar", ficam numa lista em <code>src/shared/catalog.ts</code>. Os dois lados usam o mesmo texto: o processo principal para procurar, a demonstração para mostrar. Para ensinar um cache novo ao app, basta uma linha a mais. Um teste confere que toda entrada tem as duas explicações.</li>
+      <li><b>Etiquetas de segurança.</b> Cada item é <i>Seguro</i> (o programa recria sozinho, nada seu se perde), <i>Atenção</i> (recria, mas custa tempo, internet ou um login: shaders, <code>node_modules</code>, <code>Library</code> do Unity) ou <i>Você decide</i> (pode ser seu: pastas paradas, downloads antigos). A confirmação antes de limpar lembra quantos itens de cada tipo estão marcados.</li>
     </ul>
   </div>
 </section>
@@ -207,26 +208,39 @@ ul.plain li{margin-bottom:8px}
 <pre class="tree"><code>sweepwise/
 ├─ src/
 │  ├─ main/            processo principal (Node.js)
-│  │  ├─ index.ts      cria a janela
-│  │  ├─ ipc.ts        recebe os pedidos da tela
+│  │  ├─ index.ts      cria a janela (e o --smoke-test)
+│  │  ├─ ipc.ts        liga a sessão aos canais do Electron
+│  │  ├─ session.ts    as travas: o que pode ser buscado e limpo
+│  │  ├─ validate.ts   confere o que chega da tela
 │  │  ├─ scanner.ts    mede pastas e acha as paradas
-│  │  ├─ cleaner.ts    manda para a Lixeira
 │  │  ├─ fullScan.ts   varredura completa dos discos
+│  │  ├─ skipRules.ts  onde as buscas não entram
+│  │  ├─ changeGuard.ts  confere de novo antes de limpar
+│  │  ├─ cleanPlan.ts  o que da lista pode mesmo ser limpo
+│  │  ├─ cleaner.ts    manda para a Lixeira
+│  │  ├─ systemFolders.ts  monta a lista do que é protegido
+│  │  ├─ installedApps.ts  programas instalados (registro)
 │  │  ├─ drives.ts     lista C:, D:... com espaço livre
-│  │  └─ cacheLocations.ts  acha no PC os caches do catálogo
+│  │  ├─ cacheLocations.ts  acha no PC os caches do catálogo
+│  │  └─ testFs.ts     "disco de mentira" para os testes
 │  ├─ preload/index.ts ponte: cria window.sweepwise
 │  ├─ renderer/        a tela (React)
 │  │  ├─ index.html
 │  │  └─ src/  App.tsx, store.ts, api.ts, demoApi.ts,
 │  │           theme.ts, components/
-│  └─ shared/          types.ts, rules.ts e catalog.ts
-│                      (os textos "o que é / se apagar")
+│  └─ shared/          types.ts, rules.ts, catalog.ts
+│                      (os textos "o que é / se apagar"),
+│                      channels.ts (nomes do IPC), errors.ts
 ├─ electron.vite.config.mts   build do app Electron
 ├─ vite.web.config.mts        build da demo web
 ├─ vitest.config.mts          testes
+├─ tsconfig.node.json / tsconfig.web.json  tipos do Node e da tela
 ├─ electron-builder.yml       instalador .exe
+├─ LICENSE                    MIT
 ├─ build/icon.png             ícone do programa
-└─ .github/workflows/  ci.yml (testes e demo) e release.yml (instalador)</code></pre>
+└─ .github/  workflows/ci.yml (testes no Windows e no Linux, demo),
+            workflows/release.yml (instalador, checksums, atestação),
+            dependabot.yml</code></pre>
   </div>
 </section>
 
@@ -260,13 +274,13 @@ ul.plain li{margin-bottom:8px}
 {
 const steps = [
   {k:'Passo 1 · Clique', t:'Você clica no botão', f:'src/renderer/src/components/CachePanel.tsx', d:'O botão é um componente pronto do MUI. O <code>onClick</code> chama uma função que mora na store, não no componente.', c:'&lt;Button variant="contained" onClick={scan}&gt;\n  Procurar caches\n&lt;/Button&gt;', n:['n-btn'], a:['a1']},
-  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "scan". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'scan' })\n  replaceList('cache', await sweepwiseApi.scanCaches())\n  ...", n:['n-store'], a:['a2']},
-  {k:'Passo 3 · API', t:'api.ts decide de onde vêm os dados', f:'src/renderer/src/api.ts', d:'Dentro do Electron existe <code>window.sweepwise</code>, criado pelo preload. Então o pedido segue para a ponte.', dw:'No navegador não existe <code>window.sweepwise</code>. O api.ts usa o demoApi, que devolve dados de exemplo com a mesma interface. A tela nem percebe a diferença, e a viagem termina aqui: a resposta volta direto para a store (passo 7).', c:'export const isDemo = !window.sweepwise\nexport const api = isDemo ? createDemoApi() : window.sweepwise', n:['n-api'], a:['a3'], aw:['a3d'], nw:['n-api','n-demo']},
-  {k:'Passo 4 · Ponte', t:'O preload atravessa a fronteira', f:'src/preload/index.ts', d:'A tela não pode falar com o Node. O preload manda uma mensagem com um nome, <code>scan:caches</code>, pelo IPC (comunicação entre processos) e espera a resposta, como uma chamada HTTP só que dentro do próprio PC.', c:"scanCaches: () =>\n  ipcRenderer.invoke('scan:caches')", n:['n-pre'], a:['a4'], web:false},
-  {k:'Passo 5 · Processo principal', t:'ipc.ts recebe o pedido', f:'src/main/ipc.ts', d:'O processo principal registrou um "ouvinte" para cada nome de mensagem. Ele chama a função de varredura com a lista de caches conhecidos do Windows.', c:"ipcMain.handle('scan:caches', async () =>\n  remember(await scanCaches(knownCaches())))", n:['n-ipc'], a:['a5'], web:false},
+  {k:'Passo 2 · Store', t:'A store do Zustand avisa que está procurando', f:'src/renderer/src/store.ts', d:'A ação <code>scanCaches</code> muda <code>busy</code> para "cache". Todo componente que lê <code>busy</code> se redesenha sozinho: aparece a barra de carregando e os botões ficam desativados. Depois ela chama a API.', c:"scanCaches: async () => {\n  set({ busy: 'cache' })\n  replaceList('cache', await sweepwiseApi.scanCaches())\n  ...", n:['n-store'], a:['a2']},
+  {k:'Passo 3 · API', t:'api.ts decide de onde vêm os dados', f:'src/renderer/src/api.ts', d:'O app do Electron é compilado com <code>__DEMO__ = false</code>: ele usa <code>window.sweepwise</code>, criado pelo preload, e o pedido segue para a ponte. Se a ponte faltar, aparece uma tela de erro em vez de dados de mentira.', dw:'A versão web é compilada com <code>__DEMO__ = true</code>. O api.ts usa o demoApi, que devolve dados de exemplo com a mesma interface. A tela nem percebe a diferença, e a viagem termina aqui: a resposta volta direto para a store (passo 7).', c:'export const isDemo: boolean = __DEMO__\nexport const api = isDemo ? createDemoApi() : window.sweepwise', n:['n-api'], a:['a3'], aw:['a3d'], nw:['n-api','n-demo']},
+  {k:'Passo 4 · Ponte', t:'O preload atravessa a fronteira', f:'src/preload/index.ts', d:'A tela não pode falar com o Node. O preload manda uma mensagem com um nome, <code>cache:scan</code> (os nomes ficam numa tabela só, <code>shared/channels.ts</code>), pelo IPC (comunicação entre processos) e espera a resposta, como uma chamada HTTP só que dentro do próprio PC.', c:"scanCaches: call('scanCaches')\n// = ipcRenderer.invoke(CHANNELS.scanCaches) → 'cache:scan'", n:['n-pre'], a:['a4'], web:false},
+  {k:'Passo 5 · Processo principal', t:'ipc.ts passa o pedido para a sessão', f:'src/main/ipc.ts → src/main/session.ts', d:'O processo principal registrou um "ouvinte" para cada canal. Ele chama a sessão, que procura os caches conhecidos do Windows e guarda o resultado como a lista da aba Caches.', c:"handle('scanCaches', () => session.scanCaches())\n// session.ts:\nreturn remember('cache', await scanCaches(deps.knownCaches()))", n:['n-ipc'], a:['a5'], web:false},
   {k:'Passo 6 · Disco', t:'O Node lê o disco de verdade', f:'src/main/scanner.ts', d:'<code>measureFolder</code> percorre cada pasta com <code>readdir</code> e <code>lstat</code> do Node, somando tamanhos e guardando a data do arquivo mais novo. Oito "trabalhadores" leem pastas ao mesmo tempo, e atalhos são ignorados para não entrar em loop.', c:'const info = await lstat(full)\nif (info.isSymbolicLink()) continue\nif (info.isDirectory()) pending.push(full)\nelse stats.sizeBytes += info.size', n:['n-scan','n-disk'], a:['a6'], web:false},
-  {k:'Passo 7 · Volta', t:'A resposta faz o caminho de volta', f:'src/main/ipc.ts → src/renderer/src/store.ts', d:'O processo principal guarda os itens encontrados na "lista de permitidos" (só eles poderão ser limpos) e devolve a lista. Ela atravessa o preload e chega à store, que grava com <code>set</code>.', dw:'O demoApi devolve os dados de exemplo depois de uma pequena espera, e a store grava com <code>set</code>, igualzinho ao app de verdade.', c:"set({ lists: { ...s.lists, cache: items } })", n:['n-ipc','n-pre','n-api','n-store'], a:['a7'], nw:['n-demo','n-api','n-store'], aw:['a3d','a7']},
-  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/ItemList.tsx', d:'O componente da aba lê <code>lists.cache</code> da store com um seletor. Como esse valor mudou, só ele se redesenha e mostra os itens com tamanho e barrinha.', c:'const items = useSweepwise((s) => s.lists.cache)', n:['n-list','n-store'], a:['a8']}
+  {k:'Passo 7 · Volta', t:'A resposta faz o caminho de volta', f:'src/main/session.ts → src/renderer/src/store.ts', d:'A sessão guarda os itens encontrados na "lista de permitidos" da aba (só eles poderão ser limpos) e devolve a lista. Ela atravessa o preload e chega à store, que grava com <code>set</code>.', dw:'O demoApi devolve os dados de exemplo depois de uma pequena espera, e a store grava com <code>set</code>, igualzinho ao app de verdade.', c:"set({ lists: { ...s.lists, cache: items } })", n:['n-ipc','n-pre','n-api','n-store'], a:['a7'], nw:['n-demo','n-api','n-store'], aw:['a3d','a7']},
+  {k:'Passo 8 · Tela', t:'React redesenha só o que mudou', f:'src/renderer/src/components/CachePanel.tsx → ItemList.tsx', d:'O painel da aba lê <code>lists.cache</code> da store com um seletor e passa os itens para o <code>ItemList</code>. Como esse valor mudou, só eles se redesenham e mostram os itens com tamanho e barrinha.', c:'const items = useSweepwise((s) => s.lists.cache)', n:['n-list','n-store'], a:['a8']}
 ];
 const pecas = [
   {n:'Electron', tag:'Programa de desktop feito com tecnologia web', d:'Junta um Chromium, que desenha a tela, e um Node.js, que acessa o computador. VS Code, Discord e Slack são feitos com ele. Aqui ele cria a janela e é o único que lê e limpa arquivos.', like:'O <b>Ionic/Cordova</b> empacota um site como app de celular. O Electron faz o mesmo para Windows, Mac e Linux.', f:'src/main/index.ts'},
@@ -275,10 +289,10 @@ const pecas = [
   {n:'TypeScript compartilhado', tag:'Um contrato só para os dois lados', d:'A interface <code>SweepwiseApi</code> em <code>shared/types.ts</code> é implementada pelo preload e pelo demoApi. Se um dos dois ficar diferente, o projeto nem compila.', like:'Igual a ter <b>interfaces de modelo</b> num projeto Angular, só que valendo também do lado "servidor".', f:'src/shared/types.ts'},
   {n:'MUI (Material UI)', tag:'Componentes React prontos', d:'Botões, listas, abas, caixas de diálogo e barras de progresso com o visual Material Design. O estilo vai na prop <code>sx</code> e as cores ficam num tema central.', like:'É o <b>Angular Material</b> do React: mesma ideia, mesmo design do Google.', f:'src/renderer/src/theme.ts · components/'},
   {n:'Zustand', tag:'Estado global, pequeno e direto', d:'Um objeto com os dados (itens, seleção, carregando) e as funções que mudam esses dados. Cada componente lê só o pedaço de que precisa e se redesenha só quando esse pedaço muda.', like:'Faz o trabalho do <b>NgRx</b>, sem actions, reducers e effects separados: estado e ações ficam juntos.', f:'src/renderer/src/store.ts'},
-  {n:'Vitest', tag:'Testes automáticos', d:'Roda funções que conferem se o código faz o que deveria, sem abrir o app. Usa o motor do Vite, então entende TypeScript sem configuração. São 20 testes: regras, limpeza com Lixeira falsa, varredura numa pasta temporária, store e componente.', like:'É o <b>Jasmine + Karma</b>, com a mesma sintaxe: <code>describe</code>, <code>it</code>, <code>expect</code>. O <code>vi.fn()</code> é o <code>jasmine.createSpy()</code>.', f:'arquivos *.test.ts · vitest.config.mts'},
+  {n:'Vitest', tag:'Testes automáticos', d:'Roda funções que conferem se o código faz o que deveria, sem abrir o app. Usa o motor do Vite, então entende TypeScript sem configuração. Os testes cobrem as regras, a limpeza com Lixeira falsa, as buscas num "disco de mentira" (pasta temporária com datas antigas), as travas da sessão de ponta a ponta, a store e as telas. No GitHub eles rodam no Windows e no Linux.', like:'É o <b>Jasmine + Karma</b>, com a mesma sintaxe: <code>describe</code>, <code>it</code>, <code>expect</code>. O <code>vi.fn()</code> é o <code>jasmine.createSpy()</code>.', f:'arquivos *.test.ts · vitest.config.mts'},
   {n:'Testing Library e jsdom', tag:'Testar componente como um usuário', d:'O jsdom é um navegador de mentira dentro do Node. O Testing Library desenha o componente nele e procura elementos pelo texto ou papel ("o checkbox chamado Cache do npm"), como uma pessoa faria.', like:'Parecido com o <b>TestBed</b> do Angular, mas sem módulo de teste para configurar.', f:'components/ItemList.test.tsx'},
-  {n:'electron-builder', tag:'Gera o instalador', d:'Empacota o app compilado num instalador <code>.exe</code> para Windows, com ícone e opção de escolher a pasta. A cada versão marcada (tag <code>v0.2.0</code>, por exemplo), o GitHub Actions gera o instalador numa máquina Windows e publica na página de Releases.', like:'Não tem par no Angular web. No mobile seria o passo de gerar o APK.', f:'electron-builder.yml · .github/workflows/release.yml'},
-  {n:'GitHub Actions e Pages', tag:'Automação a cada push', d:'A cada push, um computador do GitHub instala tudo, confere os tipos, roda os testes e compila a versão web. Se passar, publica a demonstração no GitHub Pages.', like:'Faz o papel do <b>Jenkins</b> que você usou, só que configurado num arquivo dentro do próprio repositório.', f:'.github/workflows/ci.yml'}
+  {n:'electron-builder', tag:'Gera o instalador', d:'Empacota o app compilado num instalador <code>.exe</code> para Windows, com ícone, numa pasta fixa só dele (o desinstalador apaga a pasta inteira, então ela não pode ser uma pasta com arquivos seus). A cada versão marcada (tag <code>v0.2.0</code>, por exemplo), o GitHub Actions gera o instalador numa máquina Windows, abre o app empacotado com <code>--smoke-test</code> para ver se ele sobe, e publica na página de Releases com o <code>SHA256SUMS.txt</code> e uma atestação de origem.', like:'Não tem par no Angular web. No mobile seria o passo de gerar o APK.', f:'electron-builder.yml · .github/workflows/release.yml'},
+  {n:'GitHub Actions e Pages', tag:'Automação a cada push', d:'A cada push, computadores do GitHub (Windows e Linux) instalam tudo, conferem os tipos e rodam os testes; depois a versão web é compilada e publicada no GitHub Pages. As actions são fixadas pelo commit, e o Dependabot propõe as atualizações.', like:'Faz o papel do <b>Jenkins</b> que você usou, só que configurado num arquivo dentro do próprio repositório.', f:'.github/workflows/ci.yml'}
 ];
 const cmds = [
   ['npm install','Baixa todas as bibliotecas listadas no package.json','npm'],

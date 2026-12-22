@@ -8,7 +8,14 @@
  */
 export type ItemKind = 'cache' | 'stale' | 'leftover' | 'download'
 
-/** "safe" = pode limpar sem medo; "caution" = funciona, mas tem um efeito; "decide" = só você sabe. */
+/** As três abas da tela. Cada uma guarda o resultado da última busca dela. */
+export type TabId = 'cache' | 'stale' | 'full'
+
+/**
+ * "safe": nada seu se perde e o programa refaz sozinho (no máximo, a próxima abertura demora um pouco);
+ * "caution": nada seu se perde, mas volta só com um passo seu ou uma espera longa (npm install, reimportar);
+ * "decide": só você sabe se ainda precisa.
+ */
 export type Safety = 'safe' | 'caution' | 'decide'
 
 export interface ScanItem {
@@ -33,15 +40,19 @@ export interface ScanItem {
 
 /**
  * Antes de mandar um item para a Lixeira, o processo principal mede `root` de
- * novo: se aparecer um arquivo mais novo que `newest`, a limpeza é recusada.
+ * novo, do mesmo jeito que a busca mediu. A limpeza é recusada se algo mudou
+ * (arquivo ou pasta mais nova que `newest`), se não deu para ler tudo, ou se
+ * o caminho agora leva a outro lugar (`real` diferente).
  */
 export interface ChangeGuard {
   /** A pasta conferida: a própria pasta, ou a raiz do projeto no caso de node_modules. */
   root: string
-  /** Data do arquivo mais novo de `root` na hora da varredura. */
+  /** Data do arquivo ou pasta mais nova de `root` na hora da varredura. */
   newest: number
-  /** Medir sem entrar em node_modules, Library do Unity e .godot (como a varredura completa faz). */
+  /** As datas de node_modules, Library do Unity e .godot não contam (como na busca). */
   skipLeftovers: boolean
+  /** Caminho real do item (sem atalhos nem junções), guardado quando a busca termina. Sem ele, a limpeza é recusada. */
+  real?: string
 }
 
 export interface CleanResult {
@@ -52,8 +63,13 @@ export interface CleanResult {
   /** Quantos falharam (arquivo em uso, sem permissão...). */
   failed: number
   freedBytes: number
-  /** A pasta mudou depois da varredura, então nada foi feito. */
+  /**
+   * Nada foi feito: o item mudou depois da busca, não apareceu numa busca
+   * ou é protegido.
+   */
   refused?: boolean
+  /** O item vai inteiro para a Lixeira (pasta parada, resto, download): `failed: 1` quer dizer que ele todo ficou. */
+  wholeItem?: boolean
 }
 
 export interface DriveInfo {
@@ -82,21 +98,31 @@ export interface FullScanProgress {
 
 /**
  * Tudo que a tela pode pedir ao processo principal.
- * No app de verdade quem implementa é o preload (src/preload/index.ts);
- * no modo demonstração é o demoApi (src/renderer/src/demoApi.ts).
+ * No app de verdade quem implementa é o preload (src/preload/index.ts), e o
+ * processo principal responde em src/main/ipc.ts; no modo demonstração é o
+ * demoApi (src/renderer/src/demoApi.ts). Os erros chegam com um código
+ * (ver src/shared/errors.ts).
  */
 export interface SweepwiseApi {
   scanCaches(): Promise<ScanItem[]>
+  /** Abre a janela do Windows para escolher uma pasta. Devolve o caminho real (sem junções). */
   pickFolder(): Promise<string | null>
-  /** Só aceita a pasta escolhida no pickFolder. Rejeita com "cancelled" se for cancelada. */
+  /**
+   * Só aceita a pasta escolhida no pickFolder. Pode rejeitar com: not-picked,
+   * invalid-months, skipped-area, inside-project, apps-unavailable, busy, cancelled.
+   */
   scanStale(folder: string, months: number): Promise<ScanItem[]>
   listDrives(): Promise<DriveInfo[]>
-  /** Varre os discos inteiros. Rejeita com "cancelled" se for cancelada. */
+  /** Varre os discos inteiros. Pode rejeitar com: invalid-options, apps-unavailable, busy, cancelled. */
   fullScan(options: FullScanOptions): Promise<ScanItem[]>
   /** Cancela a busca em andamento (varredura completa ou pastas paradas). */
   cancelScan(): Promise<void>
   /** Avisa o andamento da varredura completa. Devolve a função para parar de ouvir. */
   onFullScanProgress(callback: (progress: FullScanProgress) => void): () => void
+  /**
+   * Manda para a Lixeira. Todo id pedido volta com um resultado; os que não
+   * puderam ser limpos vêm com `refused`. Pode rejeitar com: apps-unavailable, busy.
+   */
   clean(ids: string[]): Promise<CleanResult[]>
   showInFolder(path: string): Promise<void>
 }

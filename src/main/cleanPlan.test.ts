@@ -9,6 +9,7 @@ const sys = {
   windows: 'C:\\Windows',
   programFiles: ['C:\\Program Files'],
   userProfile: 'C:\\Users\\ana',
+  userFolders: [],
   noTouch: ['C:\\Users\\ana\\AppData\\Local\\Programa', 'D:\\Jogos\\JogoInstalado']
 }
 

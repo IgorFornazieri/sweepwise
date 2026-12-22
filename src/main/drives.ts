@@ -19,7 +19,4 @@ export async function listDrives(): Promise<DriveInfo[]> {
   return drives
 }
 
-/** Só aceita raízes de disco ("C:\"), para a tela não pedir caminhos estranhos. */
-export function isDriveRoot(path: string): boolean {
-  return /^[A-Z]:\\$/.test(path)
-}
+

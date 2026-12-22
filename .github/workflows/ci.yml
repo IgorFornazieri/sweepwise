@@ -1,6 +1,10 @@
 # GitHub Actions: a cada push o GitHub roda isto num computador dele.
-# 1) "testes": confere tipos, roda o Vitest e compila a versão web.
-# 2) "publicar-demo": publica a versão web no GitHub Pages (só na branch main).
+# 1) "testes": confere tipos e roda o Vitest no Linux e no Windows (o app é
+#    para Windows, mas o Linux pega caminhos escritos "à moda do Windows").
+# 2) "demo": compila a versão web; "publicar-demo" a publica no GitHub Pages
+#    (só na branch main).
+# As actions são fixadas pelo commit (SHA), não pela etiqueta: uma etiqueta
+# pode ser movida para outro código; o Dependabot propõe as atualizações.
 name: CI
 
 on:
@@ -8,38 +12,65 @@ on:
     branches: [main]
   pull_request:
 
+# Por padrão, só leitura. Quem precisa de mais pede no próprio job.
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   testes:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     env:
       # Os testes não abrem o Electron, então não precisa baixar o programa dele.
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  demo:
+    needs: testes
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build:web
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist-web
 
   publicar-demo:
-    if: github.ref == 'refs/heads/main'
-    needs: testes
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: demo
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

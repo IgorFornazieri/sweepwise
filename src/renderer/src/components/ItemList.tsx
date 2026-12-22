@@ -35,6 +35,9 @@ export function ItemList({ items, selected, onToggle, onShowInFolder, now = Date
           >
             <ButtonBase
               component="div"
+              role="checkbox"
+              aria-checked={checked}
+              aria-label={`${item.label}, ${formatBytes(item.sizeBytes)}`}
               onClick={() => onToggle(item.id)}
               sx={{
                 width: '100%',
@@ -54,8 +57,9 @@ export function ItemList({ items, selected, onToggle, onShowInFolder, now = Date
                 tabIndex={-1}
                 disableRipple
                 size="small"
-                sx={{ p: 0.5, mt: 0.75, ml: -0.5 }}
-                slotProps={{ input: { 'aria-label': item.label } }}
+                aria-hidden
+                sx={{ p: 0.5, mt: 0.75, ml: -0.5, pointerEvents: 'none' }}
+                slotProps={{ input: { tabIndex: -1, 'aria-hidden': true } }}
               />
               <Box sx={{ mt: 0.25 }}>
                 <KindIcon kind={item.kind} safety={item.safety} />

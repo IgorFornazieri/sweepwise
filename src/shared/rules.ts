@@ -3,7 +3,13 @@
 import type { CleanResult, ScanItem } from './types'
 
 /** Os prazos que a tela oferece. O processo principal recusa qualquer outro. */
-export const MONTH_OPTIONS = [3, 6, 12, 24]
+export const MONTH_OPTIONS = [3, 6, 12, 24] as const
+
+export type MonthOption = (typeof MONTH_OPTIONS)[number]
+
+export function isMonthOption(value: unknown): value is MonthOption {
+  return (MONTH_OPTIONS as readonly unknown[]).includes(value)
+}
 
 const MS_PER_DAY = 86_400_000
 
@@ -81,9 +87,9 @@ export interface SystemFolders {
    * Pastas pessoais no lugar real, mesmo se foram movidas para outro disco ou
    * para o OneDrive (Documentos, Imagens, Vídeos, Músicas...).
    */
-  userFolders?: string[]
-  /** OneDrive e pastas de programas instalados (lidas do registro do Windows). */
-  noTouch?: string[]
+  userFolders: string[]
+  /** OneDrive e pastas de programas instalados (lidas do registro do Windows), com e sem junções. */
+  noTouch: string[]
 }
 
 /**
@@ -93,6 +99,8 @@ export interface SystemFolders {
  *   ou de um programa instalado, e as pastas que contêm um desses;
  * - as pastas principais do usuário (perfil, Documentos, Área de Trabalho,
  *   Downloads, Imagens, Vídeos, Músicas, AppData) e as pastas que contêm uma delas.
+ *   O que fica DENTRO delas pode aparecer (ex.: uma subpasta parada de Documentos);
+ * - as pastas de configuração no perfil (.ssh, .aws, .gnupg...).
  */
 export function isProtectedPath(path: string, sys: SystemFolders): boolean {
   const p = normalizePath(path)
@@ -100,14 +108,14 @@ export function isProtectedPath(path: string, sys: SystemFolders): boolean {
   // C:\Users e a pasta de perfil de cada usuário (C:\Users\Fulano)
   if (/^[a-z]:\\users(\\[^\\]+)?$/.test(p)) return true
 
-  const noTouch = [sys.windows, ...sys.programFiles, ...(sys.noTouch ?? [])].filter(Boolean).map(normalizePath)
+  const noTouch = [sys.windows, ...sys.programFiles, ...sys.noTouch].filter(Boolean).map(normalizePath)
   if (noTouch.some((x) => isInside(p, x) || isInside(x, p))) return true
 
   const home = normalizePath(sys.userProfile)
   const defaults = home
     ? ['', '\\documents', '\\desktop', '\\downloads', '\\pictures', '\\videos', '\\music', '\\appdata', '\\appdata\\local', '\\appdata\\roaming', '\\saved games', '\\contacts', '\\favorites', '\\links', '\\searches'].map((f) => home + f)
     : []
-  const keep = [...defaults, ...(sys.userFolders ?? []).filter(Boolean).map(normalizePath)]
+  const keep = [...defaults, ...sys.userFolders.filter(Boolean).map(normalizePath)]
   if (keep.some((k) => isInside(k, p))) return true
   // Pastas de configuração no perfil (.ssh, .aws, .gnupg...): chaves e senhas de programas.
   return home !== '' && p.startsWith(home + '\\.') && !p.slice(home.length + 1).includes('\\')

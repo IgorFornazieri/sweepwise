@@ -13,6 +13,7 @@ function deps(over: Partial<CleanDeps> = {}, sizes: Record<string, number> = {})
     trash: vi.fn(async (_path: string) => {}),
     listChildren: vi.fn(async () => []),
     sizeOf: async (p) => sizes[p] ?? 0,
+    unchanged: async () => true,
     ...over
   }
 }
@@ -25,7 +26,7 @@ describe('cleanItems', () => {
 
     expect(d.trash).toHaveBeenCalledWith('D:\\velho')
     expect(d.listChildren).not.toHaveBeenCalled()
-    expect(result).toEqual({ id: 'D:\\velho', ok: true, trashed: 1, failed: 0, freedBytes: 1000 })
+    expect(result).toEqual({ id: 'D:\\velho', ok: true, trashed: 1, failed: 0, freedBytes: 1000, wholeItem: true })
   })
 
   it('esvazia um cache por dentro, sem apagar a pasta do cache', async () => {
@@ -76,6 +77,32 @@ describe('cleanItems', () => {
 
     expect(d.trash).not.toHaveBeenCalled()
     expect(result).toMatchObject({ ok: false, refused: true, freedBytes: 0 })
+  })
+
+  it('pasta que não foi para a Lixeira conta como item inteiro que ficou (#67)', async () => {
+    const d = deps({ trash: vi.fn(async () => Promise.reject(new Error('EBUSY'))) })
+    const [result] = await cleanItems([item('stale', 'D:\\velho')], d)
+    expect(result).toMatchObject({ ok: false, failed: 1, wholeItem: true })
+  })
+
+  it('confere todos os itens antes de mandar o primeiro para a Lixeira', async () => {
+    const order: string[] = []
+    const d = deps({
+      unchanged: async (i) => {
+        order.push('confere ' + i.path)
+        return true
+      },
+      trash: vi.fn(async (p: string) => {
+        order.push('lixeira ' + p)
+      })
+    })
+    await cleanItems([item('leftover', 'D:\\p\\a\\node_modules'), item('leftover', 'D:\\p\\b\\node_modules')], d)
+    expect(order).toEqual([
+      'confere D:\\p\\a\\node_modules',
+      'confere D:\\p\\b\\node_modules',
+      'lixeira D:\\p\\a\\node_modules',
+      'lixeira D:\\p\\b\\node_modules'
+    ])
   })
 
   it('não confere os caches, que são esvaziados por dentro', async () => {

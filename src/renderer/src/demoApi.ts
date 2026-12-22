@@ -3,6 +3,7 @@
 import type { CleanResult, SweepwiseApi, FullScanProgress, ScanItem } from '../../shared/types'
 import { describeAge, isInsidePath, isStale } from '../../shared/rules'
 import { CACHE_CATALOG, DOWNLOAD_TEXT, LEFTOVER_TEXT, STALE_TEXT, type LeftoverType } from '../../shared/catalog'
+import { appError } from '../../shared/errors'
 
 const DAY = 86_400_000
 const MB = 1024 * 1024
@@ -48,8 +49,7 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
 
   function leftover(type: LeftoverType, project: string, bytes: number, files: number): ScanItem {
     const text = LEFTOVER_TEXT[type]
-    const folder = type === 'node_modules' ? 'node_modules' : type === 'unity' ? 'Library' : '.godot'
-    const path = `${project}\\${folder}`
+    const path = `${project}\\${text.dirName}`
     return {
       id: path,
       kind: 'leftover',
@@ -58,7 +58,7 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
       sizeBytes: bytes,
       fileCount: files,
       lastModified: now - 300 * DAY,
-      safety: 'safe',
+      safety: 'caution',
       whatIs: text.whatIs,
       ifDeleted: text.ifDeleted
     }
@@ -135,7 +135,7 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
       cancelled = false
       for (let i = 0; i < 4; i++) {
         await wait(delayMs / 4)
-        if (cancelled) throw new Error('cancelled')
+        if (cancelled) throw appError('cancelled')
       }
       return staleList.filter((i) => isStale(i.lastModified, now, months)).sort((a, b) => b.sizeBytes - a.sizeBytes)
     },
@@ -150,7 +150,7 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
       const fakePaths = ['C:\\Users\\voce\\Documents', 'C:\\Users\\voce\\Videos', 'D:\\Projetos', 'D:\\Unity', 'D:\\Godot', 'D:\\Jogos', 'D:\\Videos']
       const steps = 14
       for (let i = 0; i <= steps; i++) {
-        if (cancelled) throw new Error('cancelled')
+        if (cancelled) throw appError('cancelled')
         const p: FullScanProgress = {
           phase: i === 0 ? 'caches' : i === steps ? 'downloads' : 'disk',
           currentPath: i === 0 ? 'Caches conhecidos' : fakePaths[i % fakePaths.length],
@@ -162,8 +162,12 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
         progressListeners.forEach((cb) => cb(p))
         await wait(delayMs / 3)
       }
+      // Como no app: caches sempre; o resto só se estiver parado há mais que o prazo.
       return full.filter(
-        (i) => options.roots.some((r) => i.path.startsWith(r)) && (i.kind !== 'stale' || i.sizeBytes >= options.minBytes)
+        (i) =>
+          options.roots.some((r) => i.path.startsWith(r)) &&
+          (i.kind !== 'stale' || i.sizeBytes >= options.minBytes) &&
+          (i.kind === 'cache' || isStale(i.lastModified, now, options.months))
       )
     },
     async cancelScan() {
@@ -180,9 +184,10 @@ export function createDemoApi(now = Date.now(), delayMs = 700): SweepwiseApi {
       const results: CleanResult[] = gone.map((i) => ({
         id: i.id,
         ok: true,
-        trashed: i.fileCount,
+        trashed: i.kind === 'cache' ? i.fileCount : 1,
         failed: 0,
-        freedBytes: i.sizeBytes
+        freedBytes: i.sizeBytes,
+        wholeItem: i.kind !== 'cache'
       }))
       caches = removeCleaned(caches, gone)
       staleList = removeCleaned(staleList, gone)

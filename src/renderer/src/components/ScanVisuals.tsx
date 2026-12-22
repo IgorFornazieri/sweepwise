@@ -7,7 +7,7 @@ import type { ScanItem, Safety } from '../../../shared/types'
 import { formatBytes, totalSize, withoutNested } from '../../../shared/rules'
 import { useSweepwise } from '../store'
 import { ui } from '../theme'
-import { GradientText, SAFETY } from './ui'
+import { GradientText, SAFETY, SAFETY_ORDER } from './ui'
 
 /** Anel girando com brilho, para mostrar que a varredura está rodando. */
 export function ScanOrb({ size = 168, children }: { size?: number; children?: ReactNode }) {
@@ -143,7 +143,7 @@ export function ResultsSummary({ items }: { items: ScanItem[] }) {
   const safeIds = items.filter((i) => i.safety === 'safe').map((i) => i.id)
 
   // Barra dividida nas três cores
-  const parts = (['safe', 'caution', 'decide'] as Safety[]).map((s) => ({ s, v: sumAll ? sum(s) / sumAll : 0 }))
+  const parts = SAFETY_ORDER.map((s) => ({ s, v: sumAll ? sum(s) / sumAll : 0 }))
 
   return (
     <Paper
@@ -169,7 +169,7 @@ export function ResultsSummary({ items }: { items: ScanItem[] }) {
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {(['safe', 'caution', 'decide'] as Safety[]).map((s) => (
+          {SAFETY_ORDER.map((s) => (
             <Metric key={s} label={SAFETY[s].label} value={formatBytes(sum(s))} color={SAFETY[s].color} />
           ))}
         </Box>
@@ -197,7 +197,7 @@ export function ResultsSummary({ items }: { items: ScanItem[] }) {
             Marcar só os seguros ({formatBytes(sum('safe'))})
           </Button>
           <Typography sx={{ fontSize: 13, color: ui.muted }}>
-            Itens "Seguro" são recriados sozinhos pelos programas. Os outros, confira um por um.
+            Nos itens "Seguro", nada seu se perde e o programa refaz sozinho. Os outros, confira um por um.
           </Typography>
         </Box>
       )}

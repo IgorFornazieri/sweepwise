@@ -25,7 +25,7 @@ describe('SummaryBar', () => {
     render(<SummaryBar />)
     fireEvent.click(screen.getByRole('button', { name: /Mover para a Lixeira/ }))
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: /Mover/ })
     expect(within(dialog).getByText('Fotos 2019')).toBeTruthy()
     expect(within(dialog).queryByText('Cache seguro')).toBeNull()
     expect(within(dialog).getByText(/Mover 3 KB para a Lixeira\?/)).toBeTruthy()
@@ -36,7 +36,7 @@ describe('SummaryBar', () => {
     useSweepwise.setState({ lists: { cache: [], stale: [], full: [item('a', 'Cache', 'safe', 10)] }, selected: ['a'], clean })
     render(<SummaryBar />)
     fireEvent.click(screen.getByRole('button', { name: /Mover para a Lixeira/ }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: /Mover/ })
     fireEvent.click(within(dialog).getByRole('button', { name: /Mover para a Lixeira/ }))
     expect(clean).toHaveBeenCalledOnce()
   })

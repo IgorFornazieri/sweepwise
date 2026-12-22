@@ -1,0 +1,15 @@
+# O Dependabot abre um pull request por semana quando sai versão nova
+# de uma dependência do npm ou de uma action do GitHub.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

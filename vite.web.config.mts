@@ -11,6 +11,7 @@ export default defineConfig({
   root: here('./src/renderer'),
   base: './',
   plugins: [react()],
+  define: { __DEMO__: 'true' },
   build: {
     outDir: here('./dist-web'),
     emptyOutDir: true,

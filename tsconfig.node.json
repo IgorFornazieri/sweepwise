@@ -1,0 +1,18 @@
+{
+  // Processo principal, preload, código compartilhado, testes de disco e configs.
+  // Sem DOM: aqui não existe "window". (A tela fica em tsconfig.web.json.)
+  "compilerOptions": {
+    "composite": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "isolatedModules": true
+  },
+  "include": ["src/main", "src/preload", "src/shared", "src/test-setup.ts", "*.mts"]
+}

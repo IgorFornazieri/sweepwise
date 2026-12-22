@@ -2,7 +2,7 @@
 // a barra flutuante de seleção e a mensagem de resultado.
 import { useEffect } from 'react'
 import { Box, Snackbar } from '@mui/material'
-import { isDemo } from './api'
+import { bridgeMissing, isDemo } from './api'
 import { useSweepwise } from './store'
 import { ui } from './theme'
 import { Sidebar } from './components/Sidebar'
@@ -12,6 +12,7 @@ import { StalePanel } from './components/StalePanel'
 import { FullScanPanel } from './components/FullScanPanel'
 import { DemoBanner } from './components/DemoBanner'
 import { dragRegion } from './components/ui'
+import { Typography } from '@mui/material'
 
 export default function App() {
   const tab = useSweepwise((s) => s.tab)
@@ -23,6 +24,20 @@ export default function App() {
   useEffect(() => {
     loadDrives()
   }, [loadDrives])
+
+  if (bridgeMissing) {
+    return (
+      <Box sx={{ height: '100vh', display: 'grid', placeItems: 'center', bgcolor: ui.bg, p: 4 }} role="alert">
+        <Box sx={{ maxWidth: 480, textAlign: 'center' }}>
+          <Typography variant="h5">O Sweepwise não conseguiu acessar o disco</Typography>
+          <Typography sx={{ mt: 1.5, color: ui.muted }}>
+            Uma parte do programa não carregou, então nada foi procurado nem limpo. Reinstale o Sweepwise pela página de
+            downloads do projeto no GitHub.
+          </Typography>
+        </Box>
+      </Box>
+    )
+  }
 
   return (
     <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden', bgcolor: ui.bg }}>

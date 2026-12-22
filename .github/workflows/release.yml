@@ -1,8 +1,11 @@
 # Gera o instalador e cria um Release no GitHub quando uma versão é marcada.
 # Para lançar uma versão nova:
-#   1) mude "version" no package.json (ex.: 0.2.0) e faça o commit;
-#   2) git tag v0.2.0  e  git push origin v0.2.0
-# O GitHub então roda isto numa máquina Windows e publica o .exe em Releases.
+#   1) mude "version" no package.json (ex.: 0.6.0) e faça o commit;
+#   2) espere o CI passar;
+#   3) git tag v0.6.0  e  git push origin v0.6.0
+# O GitHub então roda isto numa máquina Windows: testa, gera o .exe, abre o
+# app empacotado para ver se ele sobe, e só então publica o Release com o
+# .exe, o SHA256SUMS.txt e a atestação de origem (quem e qual commit gerou).
 name: Release
 
 on:
@@ -10,25 +13,88 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  instalador-windows:
+  # Gera e testa o instalador. Não tem permissão de escrever no repositório.
+  build:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
+      - name: A tag bate com a versão do package.json
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::A tag $GITHUB_REF_NAME não bate com o package.json ($version)"
+            exit 1
+          fi
+      - name: As notas da versão falam desta versão
+        shell: bash
+        run: grep -q "Novo na ${GITHUB_REF_NAME#v}" .github/release-notes.md
       - run: npm ci
+      - run: npm run typecheck
       - run: npm test
       - run: npm run dist:win
-      - name: Publicar no Releases
+      - name: Abrir o app empacotado (teste de fumaça)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath 'dist\win-unpacked\Sweepwise.exe' -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "O app empacotado não abriu (código $($p.ExitCode))" }
+      - name: SHA256SUMS
         shell: bash
+        run: |
+          cd dist
+          sha256sum Sweepwise-Setup-*.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/Sweepwise-Setup-*.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador
+          path: |
+            dist/Sweepwise-Setup-*.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  # Só publica. Recebe os arquivos prontos e não roda código do projeto.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: instalador
+          path: dist
+      - name: Publicar no Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/Sweepwise-Setup-*.exe \
+          gh release create "$GITHUB_REF_NAME" dist/Sweepwise-Setup-*.exe dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
             --title "Sweepwise $GITHUB_REF_NAME" \
-            --notes-file .github/release-notes.md
+            --notes-file .github/release-notes.md \
+            --generate-notes

@@ -176,16 +176,19 @@ export const CACHE_CATALOG: CacheEntry[] = [
 /** Pastas que ferramentas de desenvolvimento recriam sozinhas. */
 export const LEFTOVER_TEXT = {
   node_modules: {
+    dirName: 'node_modules',
     label: 'node_modules',
     whatIs: 'Bibliotecas que o npm baixou para este projeto, que está parado.',
     ifDeleted: 'Nada se perde: rode "npm install" no projeto para baixar de novo.'
   },
   unity: {
+    dirName: 'Library',
     label: 'Library do Unity',
     whatIs: 'Arquivos que o Unity gera a partir da pasta Assets deste projeto parado.',
     ifDeleted: 'O Unity recria tudo ao abrir o projeto (a primeira abertura demora).'
   },
   godot: {
+    dirName: '.godot',
     label: '.godot (cache do Godot)',
     whatIs: 'Cache de importação do Godot deste projeto parado.',
     ifDeleted: 'O Godot reimporta tudo ao abrir o projeto (a primeira abertura demora).'

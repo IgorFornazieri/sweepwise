@@ -1,11 +1,12 @@
 // As travas de segurança da limpeza, como funções puras (testadas em cleanPlan.test.ts).
-// O handler "clean" do ipc.ts só junta estas funções com o disco de verdade.
+// A sessão (session.ts) junta estas funções com o disco de verdade.
 import type { ScanItem } from '../shared/types'
 import { isProtectedPath, normalizePath, withoutNested, type SystemFolders } from '../shared/rules'
 
 /**
  * Decide o que pode ser limpo a partir dos ids que a tela mandou:
- * 1. só o que apareceu numa varredura (`allowed`); id desconhecido é ignorado;
+ * 1. só o que apareceu numa varredura (`allowed`); um id desconhecido fica de
+ *    fora e a sessão o devolve como recusado (`refused`);
  * 2. nunca uma pasta protegida (ver isProtectedPath);
  * 3. uma pasta do catálogo de caches é sempre esvaziada por dentro, mesmo
  *    que também tenha aparecido como pasta parada;

@@ -6,14 +6,14 @@
 // isso atrapalha: um .asar é um arquivo só. O Electron oferece o mesmo fs sem
 // esse truque, no módulo "original-fs". Fora do Electron (nos testes), usamos
 // o fs do Node, que já é assim.
-import * as nodeFsPromises from 'node:fs/promises'
+import * as nodeFs from 'node:fs'
 
-type FsPromises = typeof nodeFsPromises
+type FsPromises = typeof nodeFs.promises
 
 function pick(): FsPromises {
-  if (!process.versions.electron) return nodeFsPromises
+  if (!process.versions.electron) return nodeFs.promises
   // (Marcado como externo no electron.vite.config.mts.)
-  return (require('original-fs') as typeof import('node:fs')).promises as unknown as FsPromises
+  return (require('original-fs') as typeof nodeFs).promises
 }
 
 export const fsp = pick()

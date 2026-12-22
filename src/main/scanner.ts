@@ -1,43 +1,45 @@
-// Varredura do disco (roda no processo principal, que tem Node.js).
+// Medição de pastas e as buscas de caches e de pastas paradas (roda no
+// processo principal, que tem Node.js).
 import { fsp } from './fs'
-import { basename, dirname, join, parse, win32 } from 'node:path'
+import { basename, dirname, join, win32 } from 'node:path'
 import type { Safety, ScanItem } from '../shared/types'
 import { describeAge, isInsidePath, isProtectedPath, isStale, normalizePath, type SystemFolders } from '../shared/rules'
 import { STALE_PROGRAM_TEXT, STALE_TEXT, type LeftoverType } from '../shared/catalog'
-import { shouldSkip } from './skipRules'
+import { appError } from '../shared/errors'
+import { makeBlocker, shouldSkip, type Blocker } from './skipRules'
 
 export interface FolderStats {
   sizeBytes: number
   fileCount: number
+  /** Data (ms) do arquivo ou pasta mais nova, sem contar as partes "sem data" (ver MeasureOptions). */
   newestMtime: number
   /**
-   * Alguma subpasta foi pulada por `stopAt` ou não pôde ser lida. Uma pasta
-   * incompleta não vira sugestão: levaria junto o que não foi olhado.
+   * Alguma parte foi pulada por `stopAt` ou não pôde ser lida (pasta ou
+   * arquivo). Uma pasta incompleta não vira sugestão e não passa na
+   * conferência antes de limpar: levaria junto o que não foi olhado.
    */
-  incomplete?: boolean
+  incomplete: boolean
   /** Tem algum .exe lá dentro (pode ser um programa portátil). */
-  hasExe?: boolean
+  hasExe: boolean
 }
 
 export interface MeasureOptions {
   signal?: AbortSignal
-  /** Deixa de fora subpastas (ex.: node_modules), sem medir nem datar. */
-  skipDir?: (name: string, siblings: Set<string>) => boolean
+  /**
+   * Subpastas que contam no tamanho, mas não na data (os restos de projeto:
+   * um `npm install` de ontem não quer dizer que o projeto está em uso).
+   */
+  undated?: (name: string, siblings: Set<string>) => boolean
   /** Não entra nesta subpasta e marca o resultado como incompleto (ex.: steamapps). */
-  stopAt?: (fullPath: string, name: string, parentName: string) => boolean
-}
-
-/** A busca foi cancelada pelo usuário. A tela reconhece pela mensagem "cancelled". */
-export class CancelledError extends Error {
-  constructor() {
-    super('cancelled')
-  }
+  stopAt?: Blocker
 }
 
 /**
- * A data que conta como "uso" de um arquivo: a mais nova entre a última
- * modificação e a criação. Instaladores e cópias preservam a data de
+ * A data que conta como "uso" de um arquivo ou pasta: a mais nova entre a
+ * última modificação e a criação. Instaladores e cópias preservam a data de
  * modificação, então um programa instalado ontem pode ter arquivos "de 1985".
+ * A data de uma pasta muda quando algo entra, sai ou é renomeado nela: uma
+ * pasta montada ontem com fotos antigas não está parada.
  */
 export function fileActivity(
   info: { mtimeMs: number; birthtimeMs: number },
@@ -49,11 +51,12 @@ export function fileActivity(
 /**
  * Nos testes, os arquivos de exemplo acabaram de ser criados e não dá para
  * mudar a data de criação deles; lá ela é desligada (ver src/test-setup.ts).
+ * O arquivo activity.test.ts testa as buscas com ela ligada, como no app.
  */
 export const activityOptions = { useCreationTime: true }
 
 /**
- * É um "resto" de projeto, que a ferramenta recria sozinha?
+ * É um "resto" de projeto, que a ferramenta recria?
  * Só conta se os arquivos do projeto estiverem ao lado (`siblings` = nomes
  * em minúsculas da mesma pasta). Um node_modules sem package.json ao lado
  * (de um plugin ou programa instalado) não é recriado por `npm install`.
@@ -66,46 +69,60 @@ export function leftoverType(dirName: string, siblings: Set<string>): LeftoverTy
   return null
 }
 
-/** Para pular as pastas de restos ao medir (`skipDir` do measureFolder). */
+/** Para não datar as pastas de restos ao medir (`undated` do measureFolder). */
 export const isLeftoverDir = (name: string, siblings: Set<string>): boolean => leftoverType(name, siblings) !== null
 
+const NO_NAMES = new Set<string>()
+
 /**
- * Soma o tamanho de tudo dentro de uma pasta e acha a data do arquivo mais novo.
+ * Soma o tamanho de tudo dentro de uma pasta e acha a data mais nova
+ * (arquivos e pastas, inclusive a própria).
  * - Não segue atalhos/junções (evita contar duas vezes ou entrar em loop).
- * - Ignora o que não consegue ler (sem permissão, arquivo em uso).
- * - Ver MeasureOptions para pular subpastas.
+ * - O que não consegue ler (sem permissão, apagado no meio) marca `incomplete`.
+ * - Ver MeasureOptions para as partes sem data e as que não entra.
  */
 export async function measureFolder(dir: string, options: MeasureOptions = {}): Promise<FolderStats> {
-  const { signal, skipDir, stopAt } = options
-  const stats: FolderStats = { sizeBytes: 0, fileCount: 0, newestMtime: 0 }
-  const pending: string[] = []
+  const { signal, undated, stopAt } = options
+  const stats: FolderStats = { sizeBytes: 0, fileCount: 0, newestMtime: 0, incomplete: false, hasExe: false }
+  const pending: { path: string; dated: boolean }[] = []
+  const note = (info: { mtimeMs: number; birthtimeMs: number }) => {
+    stats.newestMtime = Math.max(stats.newestMtime, fileActivity(info))
+  }
 
   /** Lê uma pasta: soma os arquivos e põe as subpastas na fila. */
-  async function readOne(current: string): Promise<void> {
+  async function readOne(current: string, dated: boolean): Promise<void> {
     let names: string[]
     try {
       names = await fsp.readdir(current)
     } catch {
-      if (current !== dir) stats.incomplete = true
+      stats.incomplete = true
       return
     }
-    const siblings = skipDir ? new Set(names.map((n) => n.toLowerCase())) : new Set<string>()
+    const siblings = dated && undated ? new Set(names.map((n) => n.toLowerCase())) : NO_NAMES
     for (const name of names) {
       const full = join(current, name)
+      let info
       try {
-        const info = await fsp.lstat(full)
-        if (info.isSymbolicLink()) continue
-        if (info.isDirectory()) {
-          if (stopAt?.(full, name, basename(current))) stats.incomplete = true
-          else if (!skipDir?.(name, siblings)) pending.push(full)
-        } else {
-          stats.sizeBytes += info.size
-          stats.fileCount++
-          if (name.toLowerCase().endsWith('.exe')) stats.hasExe = true
-          stats.newestMtime = Math.max(stats.newestMtime, fileActivity(info))
-        }
+        info = await fsp.lstat(full)
       } catch {
-        // sem permissão ou apagado no meio do caminho: ignora
+        stats.incomplete = true // sem permissão ou apagado no meio do caminho
+        continue
+      }
+      if (info.isSymbolicLink()) continue
+      if (info.isDirectory()) {
+        // Dentro de um resto (node_modules) não há o que pular: ele é medido inteiro.
+        if (dated && stopAt?.(full, name, basename(current))) {
+          stats.incomplete = true
+          continue
+        }
+        const childDated = dated && !undated?.(name, siblings)
+        if (childDated) note(info)
+        pending.push({ path: full, dated: childDated })
+      } else {
+        stats.sizeBytes += info.size
+        stats.fileCount++
+        if (name.toLowerCase().endsWith('.exe')) stats.hasExe = true
+        if (dated) note(info)
       }
     }
   }
@@ -114,11 +131,20 @@ export async function measureFolder(dir: string, options: MeasureOptions = {}): 
   // Vários trabalhadores ao mesmo tempo = mais rápido. Se a busca for
   // cancelada (signal), eles param na próxima pasta.
   async function worker(): Promise<void> {
-    while (pending.length > 0 && !signal?.aborted) await readOne(pending.pop()!)
+    while (pending.length > 0 && !signal?.aborted) {
+      const next = pending.pop()!
+      await readOne(next.path, next.dated)
+    }
   }
 
+  try {
+    note(await fsp.lstat(dir))
+  } catch {
+    stats.incomplete = true
+    return stats
+  }
   // A primeira pasta é lida sozinha; depois, 8 trabalhadores dividem as subpastas.
-  await readOne(dir)
+  await readOne(dir, true)
   while (pending.length > 0 && !signal?.aborted) {
     await Promise.all(Array.from({ length: 8 }, worker))
   }
@@ -157,10 +183,10 @@ export async function scanCaches(caches: FoundCache[], signal?: AbortSignal): Pr
 }
 
 /**
- * Monta o item de uma pasta parada, com a explicação.
- * `skipLeftovers` diz como a data foi medida, para a conferência antes de limpar.
+ * Monta o item de uma pasta parada, com a explicação. A data foi medida sem
+ * contar os restos de projeto (o guard diz isso à conferência antes de limpar).
  */
-export function staleItem(dir: string, s: FolderStats, now: number, skipLeftovers = false): ScanItem {
+export function staleItem(dir: string, s: Omit<FolderStats, 'incomplete'>, now: number): ScanItem {
   const text = s.hasExe ? STALE_PROGRAM_TEXT : STALE_TEXT
   return {
     id: dir,
@@ -173,50 +199,48 @@ export function staleItem(dir: string, s: FolderStats, now: number, skipLeftover
     safety: 'decide',
     whatIs: text.whatIs(describeAge(s.newestMtime, now)),
     ifDeleted: text.ifDeleted,
-    guard: { root: dir, newest: s.newestMtime, skipLeftovers }
+    guard: { root: dir, newest: s.newestMtime, skipLeftovers: true }
   }
 }
 
-export interface ScanStaleOptions {
-  now?: number
-  signal?: AbortSignal
-  /** Caches do catálogo (caminhos normalizados): ficam fora, porque são esvaziados por dentro. */
-  cachePaths?: Set<string>
+/** A pasta de perfil ou a raiz de um disco: um .git nelas não faz de tudo um "projeto". */
+function isHomeOrDriveRoot(dir: string, sys: SystemFolders): boolean {
+  const n = normalizePath(dir)
+  return dirname(dir) === dir || /^[a-z]:\\?$/.test(n) || n === normalizePath(sys.userProfile)
 }
 
-/** A pasta escolhida é um projeto git ou fica dentro de um? */
-export class InsideProjectError extends Error {
-  constructor() {
-    super('inside-project')
+/**
+ * Esta pasta é a raiz de um projeto, que é avaliado inteiro? Conta um .git
+ * (pasta, ou arquivo de submódulo) e a raiz de um monorepo (pnpm-workspace.yaml,
+ * lerna.json ou package.json com "workspaces"). `names` = nomes em minúsculas.
+ */
+export async function isProjectRoot(dir: string, names: Set<string>, sys: SystemFolders): Promise<boolean> {
+  if (isHomeOrDriveRoot(dir, sys)) return false
+  if (names.has('.git') || names.has('pnpm-workspace.yaml') || names.has('lerna.json')) return true
+  if (!names.has('package.json')) return false
+  try {
+    const pkg: unknown = JSON.parse(await fsp.readFile(join(dir, 'package.json'), 'utf8'))
+    return typeof pkg === 'object' && pkg !== null && 'workspaces' in pkg
+  } catch {
+    return false
   }
 }
 
-async function exists(path: string): Promise<boolean> {
-  return fsp.lstat(path).then(
-    () => true,
-    () => false
-  )
-}
-
-/** Procura um .git na própria pasta e nas de cima, até a raiz do disco. */
-export async function isInsideProject(folder: string): Promise<boolean> {
-  const root = parse(folder).root
+/** A pasta é a raiz de um projeto ou fica dentro de um? Olha ela e as de cima. */
+export async function isInsideProject(folder: string, sys: SystemFolders): Promise<boolean> {
   for (let dir = folder; ; dir = dirname(dir)) {
-    if (await exists(join(dir, '.git'))) return true
-    if (dir === root || dirname(dir) === dir) return false
-  }
-}
-
-/** A pasta escolhida fica numa área em que as buscas não entram (AppData, jogos, programas...). */
-export class SkippedAreaError extends Error {
-  constructor() {
-    super('skipped-area')
+    const names = await fsp.readdir(dir).then(
+      (list) => new Set(list.map((n) => n.toLowerCase())),
+      () => NO_NAMES
+    )
+    if (await isProjectRoot(dir, names, sys)) return true
+    if (dirname(dir) === dir) return false
   }
 }
 
 /** A pasta, ou uma das de cima, é uma que a varredura completa pula ou protege por inteiro? */
 export function isInSkippedArea(folder: string, sys: SystemFolders): boolean {
-  const noGo = [sys.windows, ...sys.programFiles, ...(sys.noTouch ?? [])].filter(Boolean)
+  const noGo = [sys.windows, ...sys.programFiles, ...sys.noTouch].filter(Boolean)
   if (noGo.some((x) => isInsidePath(folder, x))) return true
   // Caminhos do Windows: usa as regras de caminho do Windows também nos testes no Linux.
   const { basename: name, dirname: parent } = win32
@@ -229,19 +253,25 @@ export function isInSkippedArea(folder: string, sys: SystemFolders): boolean {
 /**
  * Antes de procurar pastas paradas: a pasta escolhida pode ser olhada?
  * Recusa áreas em que a varredura completa não entra (AppData, jogos, programas)
- * e pastas que fazem parte de um projeto git (o projeto é avaliado inteiro).
- * Fica separada da busca para o processo principal chamar e para os testes.
+ * e pastas que fazem parte de um projeto (o projeto é avaliado inteiro).
  */
 export async function assertSearchable(folder: string, sys: SystemFolders): Promise<void> {
-  if (isInSkippedArea(folder, sys)) throw new SkippedAreaError()
-  if (await isInsideProject(folder)) throw new InsideProjectError()
+  if (isInSkippedArea(folder, sys)) throw appError('skipped-area')
+  if (await isInsideProject(folder, sys)) throw appError('inside-project')
+}
+
+export interface ScanStaleOptions {
+  now?: number
+  signal?: AbortSignal
+  /** Caches do catálogo (caminhos normalizados): ficam fora, porque são esvaziados por dentro. */
+  cachePaths?: Set<string>
 }
 
 /**
  * Olha as subpastas de `folder` e devolve as que não mudam há `months` meses.
- * Segue as mesmas regras da varredura completa:
- * - não entra no que ela pula (steamapps, AppData, caches, programas instalados...)
- *   e não sugere a pasta que contém algo pulado ou ilegível;
+ * Mede como a varredura completa: as datas dos restos de projeto
+ * (node_modules...) não contam, não entra no que ela pula (makeBlocker) e não
+ * sugere a pasta que contém algo pulado ou ilegível.
  * Quem chama confere antes a pasta com assertSearchable.
  */
 export async function scanStale(
@@ -251,11 +281,7 @@ export async function scanStale(
   options: ScanStaleOptions = {}
 ): Promise<ScanItem[]> {
   const now = options.now ?? Date.now()
-  const noTouch = new Set((sys.noTouch ?? []).map(normalizePath))
-  const blocked = (full: string, name: string, parentName: string) => {
-    const key = normalizePath(full)
-    return shouldSkip(name, parentName) || options.cachePaths?.has(key) === true || noTouch.has(key)
-  }
+  const blocked = makeBlocker(sys, options.cachePaths ?? new Set())
 
   const entries = await fsp.readdir(folder, { withFileTypes: true })
   const dirs = entries
@@ -265,8 +291,8 @@ export async function scanStale(
 
   const items: ScanItem[] = []
   for (const dir of dirs) {
-    const s = await measureFolder(dir, { signal: options.signal, stopAt: blocked })
-    if (options.signal?.aborted) throw new CancelledError()
+    const s = await measureFolder(dir, { signal: options.signal, undated: isLeftoverDir, stopAt: blocked })
+    if (options.signal?.aborted) throw appError('cancelled')
     if (!s.incomplete && s.sizeBytes > 0 && isStale(s.newestMtime, now, months)) items.push(staleItem(dir, s, now))
   }
   return items.sort((a, b) => b.sizeBytes - a.sizeBytes)

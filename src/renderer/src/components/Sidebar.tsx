@@ -19,7 +19,7 @@ const NAV: { id: TabId; label: string; icon: ReactNode }[] = [
   { id: 'stale', label: 'Pastas paradas', icon: <FolderIcon fontSize="small" /> }
 ]
 
-/** O ícone do app (o mesmo SVG do instalador e da aba do navegador, em public/icon.svg). */
+/** O ícone do app (o mesmo desenho de public/icon.svg, a aba do navegador; o instalador usa build/icon.png). */
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <Box

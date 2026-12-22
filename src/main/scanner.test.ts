@@ -1,53 +1,62 @@
-// Testa a varredura de verdade, numa pasta temporária criada só para o teste.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtemp, mkdir, rm, utimes, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+// Testa a medição e a busca de pastas paradas de verdade, numa pasta temporária.
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { join } from 'node:path'
 import { normalizePath } from '../shared/rules'
+import { fsp } from './fs'
 import { fileActivity, leftoverType, measureFolder, scanStale } from './scanner'
+import { file, folder, removeRoot, tempRoot, testSys } from './testFs'
 
-const DAY = 86_400_000
 const NOW = Date.now()
+const sys = testSys()
 let root: string
-
-async function file(path: string, bytes: number, daysAgo: number) {
-  await writeFile(path, Buffer.alloc(bytes))
-  const t = new Date(NOW - daysAgo * DAY)
-  await utimes(path, t, t)
-}
-
-async function dir(path: string, daysAgo: number) {
-  const t = new Date(NOW - daysAgo * DAY)
-  await utimes(path, t, t)
-}
 
 // beforeAll roda uma vez antes dos testes: monta a pasta de exemplo.
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'sweepwise-teste-'))
+  root = await tempRoot('sweepwise-teste-')
   // projeto-velho: nada mudou há 400 dias
-  await mkdir(join(root, 'projeto-velho', 'src'), { recursive: true })
-  await file(join(root, 'projeto-velho', 'a.txt'), 300, 400)
-  await file(join(root, 'projeto-velho', 'src', 'b.txt'), 200, 400)
-  await dir(join(root, 'projeto-velho', 'src'), 400)
-  await dir(join(root, 'projeto-velho'), 400)
+  await file(join(root, 'projeto-velho', 'a.txt'), { bytes: 300, daysAgo: 400 })
+  await file(join(root, 'projeto-velho', 'src', 'b.txt'), { bytes: 200, daysAgo: 400 })
   // projeto-ativo: um arquivo antigo, mas outro mexido ontem
-  await mkdir(join(root, 'projeto-ativo'))
-  await file(join(root, 'projeto-ativo', 'velho.txt'), 100, 400)
-  await file(join(root, 'projeto-ativo', 'novo.txt'), 100, 1)
+  await file(join(root, 'projeto-ativo', 'velho.txt'), { bytes: 100, daysAgo: 400 })
+  await file(join(root, 'projeto-ativo', 'novo.txt'), { bytes: 100, daysAgo: 1 })
+  // reorganizada: fotos antigas numa pasta montada ontem (#25)
+  await file(join(root, 'reorganizada', 'Viagem', 'foto.jpg'), { bytes: 100, daysAgo: 900 })
+  await folder(join(root, 'reorganizada', 'Viagem'), { daysAgo: 1 })
 })
 
-// afterAll apaga a pasta de exemplo no final.
-afterAll(async () => {
-  await rm(root, { recursive: true, force: true })
-})
+afterAll(() => removeRoot(root))
 
-const sys = { windows: 'C:\\Windows', programFiles: [], userProfile: 'C:\\Users\\ninguem' }
+/** Faz o readdir falhar só para `target`, como uma pasta sem permissão. */
+function denyRead(target: string) {
+  const real = fsp.readdir.bind(fsp) as (...args: unknown[]) => Promise<unknown>
+  return vi.spyOn(fsp, 'readdir').mockImplementation(((path: unknown, ...rest: unknown[]) => {
+    if (path === target) return Promise.reject(Object.assign(new Error('sem permissão'), { code: 'EACCES' }))
+    return real(path, ...rest)
+  }) as typeof fsp.readdir)
+}
 
 describe('measureFolder', () => {
   it('soma o tamanho e conta os arquivos, inclusive em subpastas', async () => {
     const s = await measureFolder(join(root, 'projeto-velho'))
     expect(s.sizeBytes).toBe(500)
     expect(s.fileCount).toBe(2)
+    expect(s.incomplete).toBe(false)
+  })
+
+  it('conta a data das pastas: uma pasta montada ontem com fotos antigas não está parada (#25)', async () => {
+    const s = await measureFolder(join(root, 'reorganizada'))
+    expect(s.newestMtime).toBeGreaterThan(NOW - 2 * 86_400_000)
+  })
+
+  it('marca como incompleta a pasta que não consegue ler, inclusive a própria (#20)', async () => {
+    const target = join(root, 'projeto-velho', 'src')
+    const spy = denyRead(target)
+    try {
+      expect((await measureFolder(join(root, 'projeto-velho'))).incomplete).toBe(true)
+      expect((await measureFolder(target)).incomplete).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 
@@ -57,9 +66,16 @@ describe('scanStale', () => {
     expect(items.map((i) => i.label)).toEqual(['projeto-velho'])
     expect(items[0].sizeBytes).toBe(500)
   })
-})
 
-describe('scanStale: casos da revisão', () => {
+  it('não sugere uma pasta que não conseguiu ler inteira (#20)', async () => {
+    const spy = denyRead(join(root, 'projeto-velho', 'src'))
+    try {
+      expect(await scanStale(root, 6, sys, { now: NOW })).toEqual([])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('deixa de fora os caches do catálogo (#11)', async () => {
     const cachePaths = new Set([normalizePath(join(root, 'projeto-velho'))])
     const items = await scanStale(root, 6, sys, { now: NOW, cachePaths })

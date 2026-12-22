@@ -6,6 +6,7 @@ import type { CleanResult, ScanItem } from '../shared/types'
  * As funções que mexem no disco chegam "de fora" (injeção de dependência).
  * No app real são o shell.trashItem do Electron e o readdir do Node;
  * nos testes, funções falsas. Assim dá para testar sem apagar nada.
+ * Todas são obrigatórias: faltar uma trava não pode querer dizer "pode".
  */
 export interface CleanDeps {
   trash: (path: string) => Promise<void>
@@ -13,58 +14,80 @@ export interface CleanDeps {
   /** Tamanho de um arquivo ou pasta, medido logo antes de ir para a Lixeira. */
   sizeOf: (path: string) => Promise<number>
   /** Confere se o item continua como na varredura (ver changeGuard.ts). */
-  unchanged?: (item: ScanItem) => Promise<boolean>
+  unchanged: (item: ScanItem) => Promise<boolean>
 }
 
 function isMissing(err: unknown): boolean {
   return (err as NodeJS.ErrnoException | null)?.code === 'ENOENT'
 }
 
+const refused = (item: ScanItem): CleanResult => ({ id: item.id, ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true, wholeItem: true })
+
+/** Pasta parada, resto de projeto, download: vai inteiro para a Lixeira, ou nada vai. */
+async function trashWhole(item: ScanItem, deps: CleanDeps): Promise<CleanResult> {
+  try {
+    await deps.trash(item.path)
+    return { id: item.id, ok: true, trashed: 1, failed: 0, freedBytes: item.sizeBytes, wholeItem: true }
+  } catch (err) {
+    console.warn('Não foi para a Lixeira:', item.path, err)
+    return { id: item.id, ok: false, trashed: 0, failed: 1, freedBytes: 0, wholeItem: true }
+  }
+}
+
+/** Cache: esvazia por dentro e mantém a pasta (o programa espera que ela exista). */
+async function emptyCache(item: ScanItem, deps: CleanDeps): Promise<CleanResult> {
+  let children: string[]
+  try {
+    children = await deps.listChildren(item.path)
+  } catch (err) {
+    // Pasta que já não existe está limpa; sem permissão para ler, é falha.
+    const ok = isMissing(err)
+    if (!ok) console.warn('Não deu para ler o cache:', item.path, err)
+    return { id: item.id, ok, trashed: 0, failed: ok ? 0 : 1, freedBytes: 0 }
+  }
+  let trashed = 0
+  let failed = 0
+  let freedBytes = 0
+  for (const child of children) {
+    const size = await deps.sizeOf(child).catch(() => 0)
+    try {
+      await deps.trash(child)
+      trashed++
+      freedBytes += size // só conta o que foi mesmo para a Lixeira
+    } catch (err) {
+      failed++ // arquivo em uso ou sem permissão
+      console.warn('Ficou no cache:', child, err)
+    }
+  }
+  return { id: item.id, ok: failed === 0, trashed, failed, freedBytes }
+}
+
 export async function cleanItems(items: ScanItem[], deps: CleanDeps): Promise<CleanResult[]> {
+  // 1) Confere tudo antes de mexer em qualquer coisa: mandar um item para a
+  //    Lixeira muda a data da pasta de cima, e outro item do mesmo projeto
+  //    seria recusado à toa.
+  const unchanged = new Map<string, boolean>()
+  for (const item of items) {
+    if (item.kind !== 'cache') unchanged.set(item.id, await deps.unchanged(item))
+  }
+
+  // 2) Limpa. Cada tipo diz como é limpo; um tipo novo não compila até ser tratado aqui.
   const results: CleanResult[] = []
   for (const item of items) {
-    // Pasta parada, resto de projeto, download: se algo mudou depois da
-    // varredura, não mexe e pede para procurar de novo.
-    if (item.kind !== 'cache' && deps.unchanged && !(await deps.unchanged(item))) {
-      results.push({ id: item.id, ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true })
-      continue
-    }
-
-    if (item.kind !== 'cache') {
-      // Vai inteira para a Lixeira: ou vai tudo, ou nada.
-      try {
-        await deps.trash(item.path)
-        results.push({ id: item.id, ok: true, trashed: 1, failed: 0, freedBytes: item.sizeBytes })
-      } catch {
-        results.push({ id: item.id, ok: false, trashed: 0, failed: 1, freedBytes: 0 })
-      }
-      continue
-    }
-
-    // Cache: esvazia por dentro e mantém a pasta (o programa espera que ela exista).
-    let children: string[]
-    try {
-      children = await deps.listChildren(item.path)
-    } catch (err) {
-      // Pasta que já não existe está limpa; sem permissão para ler, é falha.
-      const ok = isMissing(err)
-      results.push({ id: item.id, ok, trashed: 0, failed: ok ? 0 : 1, freedBytes: 0 })
-      continue
-    }
-    let trashed = 0
-    let failed = 0
-    let freedBytes = 0
-    for (const child of children) {
-      const size = await deps.sizeOf(child).catch(() => 0)
-      try {
-        await deps.trash(child)
-        trashed++
-        freedBytes += size // só conta o que foi mesmo para a Lixeira
-      } catch {
-        failed++ // arquivo em uso ou sem permissão
+    switch (item.kind) {
+      case 'cache':
+        results.push(await emptyCache(item, deps))
+        break
+      case 'stale':
+      case 'leftover':
+      case 'download':
+        results.push(unchanged.get(item.id) ? await trashWhole(item, deps) : refused(item))
+        break
+      default: {
+        const unknownKind: never = item.kind
+        throw new Error(`Tipo de item sem regra de limpeza: ${String(unknownKind)}`)
       }
     }
-    results.push({ id: item.id, ok: failed === 0, trashed, failed, freedBytes })
   }
   return results
 }

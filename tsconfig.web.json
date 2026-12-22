@@ -1,0 +1,19 @@
+{
+  // A tela (React) e o código compartilhado. Sem tipos do Node: a tela não
+  // acessa o disco, e um "import 'node:fs'" aqui não compila.
+  "compilerOptions": {
+    "composite": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "isolatedModules": true
+  },
+  "include": ["src/renderer/src", "src/shared"]
+}

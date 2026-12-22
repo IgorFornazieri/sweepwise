@@ -35,7 +35,9 @@ describe('isProtectedPath', () => {
   const sys = {
     windows: 'C:\\Windows',
     programFiles: ['C:\\Program Files', 'C:\\Program Files (x86)'],
-    userProfile: 'C:\\Users\\igor'
+    userProfile: 'C:\\Users\\igor',
+    userFolders: [],
+    noTouch: []
   }
 
   it('protege a raiz do disco, o Windows e os Arquivos de Programas', () => {
@@ -141,7 +143,7 @@ describe('afterClean (#9)', () => {
 })
 
 describe('isProtectedPath: configurações e saves no perfil', () => {
-  const s = { windows: 'C:\\Windows', programFiles: [], userProfile: 'C:\\Users\\ana' }
+  const s = { windows: 'C:\\Windows', programFiles: [], userProfile: 'C:\\Users\\ana', userFolders: [], noTouch: [] }
   it('protege .ssh, .aws e Saved Games, mas não pastas comuns do perfil', () => {
     expect(isProtectedPath('C:\\Users\\ana\\.ssh', s)).toBe(true)
     expect(isProtectedPath('C:\\Users\\ana\\.aws', s)).toBe(true)

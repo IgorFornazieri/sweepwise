@@ -13,6 +13,8 @@ export default defineConfig({
   },
   preload: {},
   renderer: {
-    plugins: [react()]
+    plugins: [react()],
+    // O app instalado nunca vira a demonstração (ver src/renderer/src/api.ts).
+    define: { __DEMO__: 'false' }
   }
 })

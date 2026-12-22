@@ -23,8 +23,13 @@ describe('ItemList', () => {
   it('avisa quando o usuário clica no checkbox', () => {
     const onToggle = vi.fn()
     render(<ItemList items={items} selected={[]} onToggle={onToggle} now={0} />)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Cache do npm' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Cache do npm/ }))
     expect(onToggle).toHaveBeenCalledWith('a')
+  })
+
+  it('a linha anuncia se o item está marcado (leitor de tela) (#60)', () => {
+    render(<ItemList items={items} selected={['a']} onToggle={() => {}} now={0} />)
+    expect(screen.getByRole('checkbox', { name: /Cache do npm/ }).getAttribute('aria-checked')).toBe('true')
   })
 })
 

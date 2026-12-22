@@ -1,13 +1,13 @@
 // Barra flutuante no rodapé: aparece quando algo está marcado, mostra o total
 // e o botão de limpar (com confirmação).
 import { useState } from 'react'
-import { Box, Button, Dialog, DialogActions, DialogContent, Slide, Typography, alpha } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Slide, Typography, alpha } from '@mui/material'
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweepRounded'
 import { formatBytes, totalSize } from '../../../shared/rules'
 import type { Safety } from '../../../shared/types'
 import { selectedItems, useSweepwise } from '../store'
 import { ui } from '../theme'
-import { GradientText, SAFETY } from './ui'
+import { GradientText, SAFETY, SAFETY_ORDER } from './ui'
 
 const COUNT_TEXT: Record<Safety, (n: number) => string> = {
   safe: (n) => (n === 1 ? '1 seguro' : `${n} seguros`),
@@ -64,7 +64,7 @@ export function SummaryBar() {
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', gap: 1.5, flex: 1, flexWrap: 'wrap' }}>
-            {(['safe', 'caution', 'decide'] as Safety[]).map((s) => {
+            {SAFETY_ORDER.map((s) => {
               const n = bySafety(s).length
               if (n === 0) return null
               return (
@@ -108,7 +108,9 @@ export function SummaryBar() {
           >
             <DeleteSweepIcon />
           </Box>
-          <Typography variant="h5">Mover {formatBytes(size)} para a Lixeira?</Typography>
+          <DialogTitle variant="h5" sx={{ p: 0 }}>
+            Mover {formatBytes(size)} para a Lixeira?
+          </DialogTitle>
           <Typography color="text.secondary" sx={{ mt: 1.5 }}>
             {items.length} item(ns) vão para a Lixeira do Windows. Dá para restaurar de lá se precisar. O espaço só é
             liberado de verdade quando você esvaziar a Lixeira.

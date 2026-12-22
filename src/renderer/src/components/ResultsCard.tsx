@@ -3,7 +3,7 @@
 import { Box, Checkbox, Paper, Typography } from '@mui/material'
 import type { ScanItem } from '../../../shared/types'
 import { formatBytes, totalSize } from '../../../shared/rules'
-import { api, isDemo } from '../api'
+import { isDemo } from '../api'
 import { useSweepwise } from '../store'
 import { ui } from '../theme'
 import { ItemList } from './ItemList'
@@ -18,6 +18,7 @@ export function ResultsCard({ items, title, description }: Props) {
   const selected = useSweepwise((s) => s.selected)
   const toggle = useSweepwise((s) => s.toggle)
   const setChecked = useSweepwise((s) => s.setChecked)
+  const showInFolder = useSweepwise((s) => s.showInFolder)
 
   const ids = items.map((i) => i.id)
   const checkedCount = ids.filter((id) => selected.includes(id)).length
@@ -49,7 +50,7 @@ export function ResultsCard({ items, title, description }: Props) {
         items={items}
         selected={selected}
         onToggle={toggle}
-        onShowInFolder={isDemo ? undefined : (path) => api.showInFolder(path)}
+        onShowInFolder={isDemo ? undefined : showInFolder}
       />
     </Paper>
   )

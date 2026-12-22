@@ -7,11 +7,10 @@ import { fsp } from './fs'
 import { basename, extname, join } from 'node:path'
 import type { FullScanOptions, FullScanProgress, ScanItem } from '../shared/types'
 import { describeAge, isInsidePath, isProtectedPath, normalizePath, staleCutoff, type SystemFolders } from '../shared/rules'
-import { DOWNLOAD_EXTENSIONS, DOWNLOAD_TEXT, LEFTOVER_TEXT } from '../shared/catalog'
-import { CancelledError, fileActivity, leftoverType, measureFolder, scanCaches, staleItem, type FoundCache } from './scanner'
-import { shouldSkip } from './skipRules'
-
-export { CancelledError }
+import { DOWNLOAD_EXTENSIONS, DOWNLOAD_TEXT, LEFTOVER_TEXT, type LeftoverType } from '../shared/catalog'
+import { appError } from '../shared/errors'
+import { fileActivity, isProjectRoot, leftoverType, measureFolder, scanCaches, staleItem, type FolderStats, type FoundCache } from './scanner'
+import { makeBlocker } from './skipRules'
 
 const MB = 1024 * 1024
 
@@ -37,18 +36,66 @@ export interface FullScanDeps {
 interface DirResult {
   size: number
   files: number
-  /** Data do arquivo mais novo, sem contar os restos (node_modules etc.). */
+  /** Data do arquivo ou pasta mais nova, sem contar os restos (node_modules etc.). */
   activity: number
   stale: ScanItem[]
   /**
    * Algo aqui dentro foi pulado ou não pôde ser lido. A pasta não vira
-   * sugestão, porque levaria junto o que não foi olhado.
+   * sugestão, nem os restos do projeto dela: levariam junto o que não foi olhado.
    */
   incomplete: boolean
-  /** Restos de dentro de um repositório git, esperando a raiz do projeto decidir. */
+  /** Restos de dentro de um projeto, esperando a raiz do projeto decidir. */
   pending: ScanItem[]
   /** Tem algum .exe lá dentro (pode ser um programa portátil). */
   hasExe: boolean
+}
+
+const UNREADABLE: DirResult = { size: 0, files: 0, activity: 0, stale: [], incomplete: true, pending: [], hasExe: false }
+
+/** O item de um resto de projeto (node_modules, Library, .godot). */
+export function leftoverItem(type: LeftoverType, path: string, projectName: string, s: FolderStats): ScanItem {
+  const text = LEFTOVER_TEXT[type]
+  return {
+    id: path,
+    kind: 'leftover',
+    label: `${text.label} de ${projectName}`,
+    path,
+    sizeBytes: s.sizeBytes,
+    fileCount: s.fileCount,
+    lastModified: s.newestMtime,
+    // Nada se perde, mas volta só com um passo (npm install) ou uma reimportação demorada.
+    safety: 'caution',
+    whatIs: text.whatIs,
+    ifDeleted: text.ifDeleted
+  }
+}
+
+/** Instaladores e arquivos compactados antigos na pasta Downloads (só a pasta, sem subpastas). */
+export async function scanDownloads(dir: string, cutoff: number, minBytes: number, now: number): Promise<ScanItem[]> {
+  const entries = await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])
+  const items: ScanItem[] = []
+  for (const e of entries) {
+    if (!e.isFile() || !DOWNLOAD_EXTENSIONS.includes(extname(e.name).toLowerCase())) continue
+    const full = join(dir, e.name)
+    const info = await fsp.lstat(full).catch(() => null)
+    if (!info) continue
+    const when = fileActivity(info)
+    if (info.size < minBytes || when >= cutoff) continue
+    items.push({
+      id: full,
+      kind: 'download',
+      label: e.name,
+      path: full,
+      sizeBytes: info.size,
+      fileCount: 1,
+      lastModified: when,
+      safety: 'decide',
+      whatIs: DOWNLOAD_TEXT.whatIs(describeAge(when, now)),
+      ifDeleted: DOWNLOAD_TEXT.ifDeleted,
+      guard: { root: full, newest: when, skipLeftovers: false }
+    })
+  }
+  return items
 }
 
 export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promise<ScanItem[]> {
@@ -69,7 +116,7 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
   }
 
   function checkCancel() {
-    if (deps.signal.aborted) throw new CancelledError()
+    if (deps.signal.aborted) throw appError('cancelled')
   }
 
   /** Só o que está nos discos marcados na tela. */
@@ -82,42 +129,55 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
   )
   checkCancel()
   progress.found += caches.length
-  const cachePaths = new Set(deps.caches.map((c) => normalizePath(c.path)))
-  const noTouch = new Set((deps.sys.noTouch ?? []).map(normalizePath))
+  const blocked = makeBlocker(deps.sys, new Set(deps.caches.map((c) => normalizePath(c.path))))
 
   // 2 e 4) Discos
   const leftovers: ScanItem[] = []
   const staleFound: ScanItem[] = []
   progress.phase = 'disk'
 
-  /** Os restos de um projeto parado podem ir embora sem medo. */
-  function decide(found: ScanItem[], projectRoot: string, activity: number) {
-    if (found.length === 0 || activity >= cutoff) return
+  /**
+   * Sugere os restos (node_modules, Library, .godot) de um projeto se ele
+   * inteiro está parado e foi lido por completo. A limpeza confere de novo
+   * antes de mandar para a Lixeira (changeGuard.ts).
+   */
+  function suggestLeftoversIfIdle(found: ScanItem[], projectRoot: string, activity: number, incomplete: boolean) {
+    if (found.length === 0 || incomplete || activity >= cutoff) return
     for (const item of found) {
       leftovers.push({ ...item, guard: { root: projectRoot, newest: activity, skipLeftovers: true } })
     }
     progress.found += found.length
   }
 
-  /** `inRepo`: alguma pasta de cima tem .git (é um projeto). */
-  async function visit(dir: string, depth: number, inRepo: boolean): Promise<DirResult> {
+  /** `inProject`: uma pasta de cima é a raiz de um projeto (git ou monorepo). */
+  async function visit(dir: string, depth: number, inProject: boolean): Promise<DirResult> {
     checkCancel()
     let entries
     try {
       entries = await fsp.readdir(dir, { withFileTypes: true })
     } catch {
-      return { size: 0, files: 0, activity: 0, stale: [], incomplete: true, pending: [], hasExe: false }
+      return UNREADABLE
     }
     const names = new Set(entries.map((e) => e.name.toLowerCase()))
-    const isRepoRoot = names.has('.git')
+    // O projeto mais de fora é quem decide: um submódulo ou um pacote de
+    // monorepo não decide sozinho.
+    const projectRoot = !inProject && (await isProjectRoot(dir, names, deps.sys))
     let size = 0
     let files = 0
     let activity = 0
     let incomplete = false
+    let hasExe = false
+
+    // A data da própria pasta conta (muda quando algo entra ou sai dela).
+    if (depth > 0) {
+      const self = await fsp.lstat(dir).catch(() => null)
+      if (self) activity = fileActivity(self)
+      else incomplete = true
+    }
 
     // Arquivos desta pasta: lê em lotes de 64 ao mesmo tempo.
     const fileEntries = entries.filter((e) => e.isFile())
-    let hasExe = fileEntries.some((e) => e.name.toLowerCase().endsWith('.exe'))
+    if (fileEntries.some((e) => e.name.toLowerCase().endsWith('.exe'))) hasExe = true
     for (let i = 0; i < fileEntries.length; i += 64) {
       const batch = fileEntries.slice(i, i + 64)
       const infos = await Promise.all(batch.map((e) => fsp.lstat(join(dir, e.name)).catch(() => null)))
@@ -136,17 +196,16 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
     report(dir)
 
     const stale: ScanItem[] = []
-    const leftoversHere: ScanItem[] = []
-    const pending: ScanItem[] = []
+    const found: ScanItem[] = [] // restos desta pasta e os que subiram das de dentro
     for (const e of entries) {
       if (!e.isDirectory() || e.isSymbolicLink()) continue
       const full = join(dir, e.name)
-      const key = normalizePath(full)
-      if (shouldSkip(e.name, basename(dir)) || cachePaths.has(key) || noTouch.has(key)) {
+      if (blocked(full, e.name, basename(dir))) {
         incomplete = true
         continue
       }
 
+      // Resto de projeto: conta no tamanho, mas não na data (nem a pasta dele).
       const type = leftoverType(e.name, names)
       if (type) {
         const s = await measureFolder(full, { signal: deps.signal })
@@ -154,60 +213,46 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
         files += s.fileCount
         progress.files += s.fileCount
         progress.bytes += s.sizeBytes
-        if (s.sizeBytes >= min.leftover) {
-          const text = LEFTOVER_TEXT[type]
-          leftoversHere.push({
-            id: full,
-            kind: 'leftover',
-            label: `${text.label} de ${basename(dir)}`,
-            path: full,
-            sizeBytes: s.sizeBytes,
-            fileCount: s.fileCount,
-            lastModified: s.newestMtime,
-            safety: 'safe',
-            whatIs: text.whatIs,
-            ifDeleted: text.ifDeleted
-          })
-        }
+        if (!s.incomplete && s.sizeBytes >= min.leftover) found.push(leftoverItem(type, full, basename(dir), s))
         continue
       }
 
-      const r = await visit(full, depth + 1, inRepo || isRepoRoot)
+      const r = await visit(full, depth + 1, inProject || projectRoot)
       size += r.size
       files += r.files
       activity = Math.max(activity, r.activity)
       stale.push(...r.stale)
-      pending.push(...r.pending)
+      found.push(...r.pending)
       if (r.incomplete) incomplete = true
       if (r.hasExe) hasExe = true
     }
 
-    // Quem decide se os restos podem ir embora é a raiz do projeto (a pasta
-    // com .git): um frontend\node_modules parado não sai se o backend do
-    // mesmo projeto mudou ontem. Fora de um repositório, decide a pasta dele.
-    let pendingUp: ScanItem[] = []
-    if (isRepoRoot) decide([...leftoversHere, ...pending], dir, activity)
-    else if (inRepo) pendingUp = [...leftoversHere, ...pending]
-    else decide(leftoversHere, dir, activity)
+    // Quem decide se os restos podem ir embora é a raiz do projeto: um
+    // frontend\node_modules parado não sai se o backend do mesmo projeto
+    // mudou ontem. Fora de um projeto, decide a pasta onde o resto está.
+    const pending = inProject ? found : []
+    if (!inProject) suggestLeftoversIfIdle(found, dir, activity, incomplete)
 
     // Esta pasta inteira está parada e é grande? Ela substitui as de dentro.
-    // Dentro de um projeto (abaixo da pasta com .git) nada vira sugestão
-    // sozinho: apagar o .git ou parte dos Assets estraga o projeto. O
-    // projeto pode aparecer inteiro, e os restos dele (node_modules...) à parte.
+    // Dentro de um projeto nada vira sugestão sozinho: apagar o .git ou parte
+    // dos Assets estraga o projeto. O projeto pode aparecer inteiro, e os
+    // restos dele (node_modules...) à parte.
     const isStaleHere =
       depth >= 1 &&
-      !inRepo &&
+      !inProject &&
       !incomplete &&
       size >= opts.minBytes &&
       activity > 0 &&
       activity < cutoff &&
       !isProtectedPath(dir, deps.sys)
     if (isStaleHere) {
-      progress.found += 1 - stale.length
-      const item = staleItem(dir, { sizeBytes: size, fileCount: files, newestMtime: activity, hasExe }, now, true)
-      return { size, files, activity, stale: [item], incomplete, pending: pendingUp, hasExe }
+      // Uma sugestão no lugar das que estavam dentro dela.
+      progress.found += 1
+      progress.found -= stale.length
+      const item = staleItem(dir, { sizeBytes: size, fileCount: files, newestMtime: activity, hasExe }, now)
+      return { size, files, activity, stale: [item], incomplete, pending, hasExe }
     }
-    return { size, files, activity, stale, incomplete, pending: pendingUp, hasExe }
+    return { size, files, activity, stale, incomplete, pending, hasExe }
   }
 
   for (const root of opts.roots) {
@@ -218,31 +263,10 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
 
   // 3) Downloads antigos
   progress.phase = 'downloads'
-  const downloads: ScanItem[] = []
+  let downloads: ScanItem[] = []
   if (deps.downloadsDir && onChosenDrives(deps.downloadsDir)) {
     report(deps.downloadsDir, true)
-    const entries = await fsp.readdir(deps.downloadsDir, { withFileTypes: true }).catch(() => [])
-    for (const e of entries) {
-      if (!e.isFile() || !DOWNLOAD_EXTENSIONS.includes(extname(e.name).toLowerCase())) continue
-      const full = join(deps.downloadsDir, e.name)
-      const info = await fsp.lstat(full).catch(() => null)
-      if (!info) continue
-      const when = fileActivity(info)
-      if (info.size < min.download || when >= cutoff) continue
-      downloads.push({
-        id: full,
-        kind: 'download',
-        label: e.name,
-        path: full,
-        sizeBytes: info.size,
-        fileCount: 1,
-        lastModified: when,
-        safety: 'decide',
-        whatIs: DOWNLOAD_TEXT.whatIs(describeAge(when, now)),
-        ifDeleted: DOWNLOAD_TEXT.ifDeleted,
-        guard: { root: full, newest: when, skipLeftovers: false }
-      })
-    }
+    downloads = await scanDownloads(deps.downloadsDir, cutoff, min.download, now)
   }
 
   checkCancel()

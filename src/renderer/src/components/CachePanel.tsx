@@ -3,6 +3,7 @@ import { Box, Button } from '@mui/material'
 import BoltIcon from '@mui/icons-material/BoltRounded'
 import SearchIcon from '@mui/icons-material/SearchRounded'
 import SparkleIcon from '@mui/icons-material/AutoAwesomeRounded'
+import { CACHE_CATALOG } from '../../../shared/catalog'
 import { useSweepwise } from '../store'
 import { ResultsCard } from './ResultsCard'
 import { ResultsSummary, ScanningCard } from './ScanVisuals'
@@ -29,12 +30,12 @@ export function CachePanel() {
         }
       />
 
-      {busy === 'scan' && <ScanningCard title="Medindo os caches" detail="Windows, navegadores, Discord, jogos..." />}
+      {busy === 'cache' && <ScanningCard title="Medindo os caches" detail="Windows, navegadores, Discord, jogos..." />}
 
-      {busy !== 'scan' && !scanned && (
+      {busy !== 'cache' && !scanned && (
         <EmptyState
           icon={<BoltIcon />}
-          title="28 tipos de cache conhecidos"
+          title={`${CACHE_CATALOG.length} tipos de cache conhecidos`}
           text="Arquivos temporários do Windows, navegadores, Discord, Spotify, CapCut, shaders de jogos, npm e outros."
           action={
             <Button variant="contained" size="large" startIcon={<SearchIcon />} onClick={scan} disabled={busy !== null}>
@@ -44,11 +45,11 @@ export function CachePanel() {
         />
       )}
 
-      {busy !== 'scan' && scanned && items.length === 0 && (
+      {busy !== 'cache' && scanned && items.length === 0 && (
         <EmptyState icon={<SparkleIcon />} title="Nenhum cache com arquivos" text="Está tudo limpo por aqui." />
       )}
 
-      {busy !== 'scan' && items.length > 0 && (
+      {busy !== 'cache' && items.length > 0 && (
         <>
           <ResultsSummary items={items} />
           <ResultsCard items={items} title="Caches encontrados" />

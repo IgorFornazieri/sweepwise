@@ -17,24 +17,25 @@ import { EmptyState, PageHeader, Ring } from './ui'
 const GB = 1024 ** 3
 const MIN_SIZE_OPTIONS = [100 * 1024 ** 2, 500 * 1024 ** 2, GB, 5 * GB]
 
-const SECTIONS: { kind: ItemKind; title: string; description: string }[] = [
-  { kind: 'cache', title: 'Caches', description: 'Cópias temporárias que os programas recriam sozinhos.' },
-  {
-    kind: 'leftover',
+/** Uma seção por tipo de item. Um tipo novo não compila até ganhar a sua (Record). */
+const SECTIONS: Record<ItemKind, { title: string; description: string }> = {
+  cache: { title: 'Caches', description: 'Cópias temporárias que os programas recriam sozinhos.' },
+  leftover: {
     title: 'Restos de projetos parados',
     description: 'Pastas que ferramentas de desenvolvimento geram e sabem recriar (node_modules, Library do Unity, .godot).'
   },
-  {
-    kind: 'download',
+  download: {
     title: 'Downloads antigos',
     description: 'Instaladores e arquivos compactados na pasta Downloads que ficaram para trás.'
   },
-  {
-    kind: 'stale',
+  stale: {
     title: 'Pastas paradas',
-    description: 'Pastas grandes em que nenhum arquivo mudou no período. Confira antes de limpar.'
+    description: 'Pastas grandes em que nada mudou no período. Confira antes de limpar.'
   }
-]
+}
+
+/** A ordem das seções na tela. */
+const SECTION_ORDER = ['cache', 'leftover', 'download', 'stale'] as const satisfies readonly ItemKind[]
 
 const PHASE_TEXT = { caches: 'Medindo caches conhecidos', disk: 'Lendo os discos', downloads: 'Olhando a pasta Downloads' }
 
@@ -194,15 +195,15 @@ export function FullScanPanel() {
         <>
           <ResultsSummary items={items} />
           <Stack spacing={2.5}>
-            {SECTIONS.map((section) => {
-              const sectionItems = items.filter((i) => i.kind === section.kind)
+            {SECTION_ORDER.map((kind) => {
+              const sectionItems = items.filter((i) => i.kind === kind)
               if (sectionItems.length === 0) return null
               return (
                 <ResultsCard
-                  key={section.kind}
+                  key={kind}
                   items={sectionItems}
-                  title={section.title}
-                  description={section.description}
+                  title={SECTIONS[kind].title}
+                  description={SECTIONS[kind].description}
                 />
               )
             })}
