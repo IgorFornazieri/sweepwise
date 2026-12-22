@@ -21,7 +21,7 @@ function isMissing(err: unknown): boolean {
   return (err as NodeJS.ErrnoException | null)?.code === 'ENOENT'
 }
 
-const refused = (item: ScanItem): CleanResult => ({ id: item.id, ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true, wholeItem: true })
+const refused = (item: ScanItem, wholeItem = true): CleanResult => ({ id: item.id, ok: false, trashed: 0, failed: 0, freedBytes: 0, refused: true, ...(wholeItem ? { wholeItem } : {}) })
 
 /** Pasta parada, resto de projeto, download: vai inteiro para a Lixeira, ou nada vai. */
 async function trashWhole(item: ScanItem, deps: CleanDeps): Promise<CleanResult> {
@@ -66,17 +66,16 @@ export async function cleanItems(items: ScanItem[], deps: CleanDeps): Promise<Cl
   // 1) Confere tudo antes de mexer em qualquer coisa: mandar um item para a
   //    Lixeira muda a data da pasta de cima, e outro item do mesmo projeto
   //    seria recusado à toa.
+  //    Os caches também: o lugar deles não pode ter mudado (junção trocada).
   const unchanged = new Map<string, boolean>()
-  for (const item of items) {
-    if (item.kind !== 'cache') unchanged.set(item.id, await deps.unchanged(item))
-  }
+  for (const item of items) unchanged.set(item.id, await deps.unchanged(item))
 
   // 2) Limpa. Cada tipo diz como é limpo; um tipo novo não compila até ser tratado aqui.
   const results: CleanResult[] = []
   for (const item of items) {
     switch (item.kind) {
       case 'cache':
-        results.push(await emptyCache(item, deps))
+        results.push(unchanged.get(item.id) ? await emptyCache(item, deps) : refused(item, false))
         break
       case 'stale':
       case 'leftover':

@@ -9,7 +9,7 @@ import type { FullScanOptions, FullScanProgress, ScanItem } from '../shared/type
 import { describeAge, isInsidePath, isProtectedPath, normalizePath, staleCutoff, type SystemFolders } from '../shared/rules'
 import { DOWNLOAD_EXTENSIONS, DOWNLOAD_TEXT, LEFTOVER_TEXT, type LeftoverType } from '../shared/catalog'
 import { appError } from '../shared/errors'
-import { fileActivity, isProjectRoot, leftoverType, measureFolder, scanCaches, staleItem, type FolderStats, type FoundCache } from './scanner'
+import { diskBytes, fileActivity, isProjectRoot, leftoverType, measureFolder, scanCaches, staleItem, type FolderStats, type FoundCache } from './scanner'
 import { makeBlocker } from './skipRules'
 
 const MB = 1024 * 1024
@@ -80,13 +80,14 @@ export async function scanDownloads(dir: string, cutoff: number, minBytes: numbe
     const info = await fsp.lstat(full).catch(() => null)
     if (!info) continue
     const when = fileActivity(info)
-    if (info.size < minBytes || when >= cutoff) continue
+    const bytes = diskBytes(info)
+    if (bytes < minBytes || when >= cutoff) continue
     items.push({
       id: full,
       kind: 'download',
       label: e.name,
       path: full,
-      sizeBytes: info.size,
+      sizeBytes: bytes,
       fileCount: 1,
       lastModified: when,
       safety: 'decide',
@@ -186,7 +187,7 @@ export async function fullScan(opts: FullScanOptions, deps: FullScanDeps): Promi
           incomplete = true
           continue
         }
-        size += info.size
+        size += diskBytes(info)
         files++
         activity = Math.max(activity, fileActivity(info))
       }

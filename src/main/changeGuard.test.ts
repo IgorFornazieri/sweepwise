@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ScanItem } from '../shared/types'
-import { isLeftoverDir, measureFolder, staleItem } from './scanner'
+import { isLeftoverDir, measureFolder, scanCaches, staleItem } from './scanner'
 import { unchangedSinceScan, type GuardRules } from './changeGuard'
-import { file, removeRoot, tempRoot, testSys } from './testFs'
+import { file, folder, removeRoot, tempRoot, testSys } from './testFs'
 
 let root: string
 beforeEach(async () => {
@@ -93,5 +93,63 @@ describe('unchangedSinceScan', () => {
     const item = await scanned(join(root, 'velho'))
     expect(await unchangedSinceScan({ ...item, guard: { ...item.guard!, real: undefined } }, rules())).toBe(false)
     expect(await unchangedSinceScan({ ...item, guard: undefined }, rules())).toBe(false)
+  })
+})
+
+describe('unchangedSinceScan: o conteúdo tem de ser o mesmo da busca', () => {
+  it('recusa se entrou um arquivo com as datas antigas preservadas (robocopy, backup)', async () => {
+    await file(join(root, 'velho', 'a.txt'), { daysAgo: 400 })
+    const item = await scanned(join(root, 'velho'))
+    // Arquivo de 900 dias atrás, e a pasta volta à data de antes: só a contagem denuncia.
+    await file(join(root, 'velho', 'contrato.pdf'), { bytes: 5000, daysAgo: 900 })
+    await folder(join(root, 'velho'), { daysAgo: 400 })
+    expect(await unchangedSinceScan(item, rules())).toBe(false)
+  })
+
+  it('recusa um download que mudou de tamanho mantendo a data', async () => {
+    await file(join(root, 'setup.exe'), { bytes: 5000, daysAgo: 400 })
+    const path = join(root, 'setup.exe')
+    const item: ScanItem = { ...staleItem(path, { sizeBytes: 5000, fileCount: 1, newestMtime: Date.now() - 400 * 86_400_000, hasExe: true }, Date.now()), kind: 'download' }
+    item.guard = { root: path, newest: item.lastModified, skipLeftovers: false, real: await realpath(path) }
+    expect(await unchangedSinceScan(item, rules())).toBe(true)
+    await file(path, { bytes: 9000, daysAgo: 400 })
+    expect(await unchangedSinceScan(item, rules())).toBe(false)
+  })
+})
+
+describe('unchangedSinceScan: caches', () => {
+  async function cacheItem(path: string): Promise<ScanItem> {
+    const [item] = await scanCaches([{ label: 'C', path, safety: 'safe', whatIs: '', ifDeleted: '' }])
+    return { ...item, guard: { ...item.guard!, real: await realpath(path) } }
+  }
+
+  it('libera o cache que mudou por dentro (cache muda sozinho)', async () => {
+    await file(join(root, 'cache', 'a.bin'), { bytes: 500 })
+    const item = await cacheItem(join(root, 'cache'))
+    await writeFile(join(root, 'cache', 'novo.bin'), 'x')
+    expect(await unchangedSinceScan(item, rules())).toBe(true)
+  })
+
+  it('recusa o cache que virou junção para outra pasta depois da busca', async () => {
+    await file(join(root, 'cache', 'a.bin'), { bytes: 500 })
+    await file(join(root, 'Fotos', 'ferias.jpg'), { bytes: 500, daysAgo: 400 })
+    const item = await cacheItem(join(root, 'cache'))
+    await rename(join(root, 'cache'), join(root, 'cache-velho'))
+    await symlink(join(root, 'Fotos'), join(root, 'cache'), 'junction')
+    expect(await unchangedSinceScan(item, rules())).toBe(false)
+  })
+
+  it('libera o cache que já era junção na busca (cache movido para outro disco)', async () => {
+    await file(join(root, 'D', 'npm-cache', 'a.bin'), { bytes: 500 })
+    await symlink(join(root, 'D', 'npm-cache'), join(root, 'npm-cache'), 'junction')
+    const item = await cacheItem(join(root, 'npm-cache'))
+    expect(await unchangedSinceScan(item, rules())).toBe(true)
+  })
+
+  it('cache que já não existe: nada a fazer', async () => {
+    await file(join(root, 'cache', 'a.bin'), { bytes: 500 })
+    const item = await cacheItem(join(root, 'cache'))
+    await rm(join(root, 'cache'), { recursive: true })
+    expect(await unchangedSinceScan(item, rules())).toBe(true)
   })
 })

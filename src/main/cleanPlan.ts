@@ -23,7 +23,7 @@ export function cleanableItems(
     const found = allowed.get(id)
     if (!found) continue
     const isCache = found.kind === 'cache' || cachePaths.has(normalizePath(found.path))
-    const item: ScanItem = isCache && found.kind !== 'cache' ? { ...found, kind: 'cache', guard: undefined } : found
+    const item: ScanItem = isCache && found.kind !== 'cache' ? { ...found, kind: 'cache' } : found
     // Os caches do catálogo podem ficar dentro da pasta de um programa
     // (ex.: AppData\Local\Programa\Cache): para eles não vale essa trava.
     const check = isCache ? { ...sys, noTouch: [] } : sys

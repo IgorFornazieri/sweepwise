@@ -1,7 +1,7 @@
 // Testes das regras puras. "describe" agrupa, "it" é um caso, "expect" confere.
 import { describe, expect, it } from 'vitest'
 import type { CleanResult, ScanItem } from './types'
-import { afterClean, describeAge, formatBytes, isInsidePath, isProtectedPath, isStale, normalizePath, totalSize, withoutNested } from './rules'
+import { afterClean, describeAge, formatBytes, hasUnsafeName, isInsidePath, isProtectedPath, isStale, normalizePath, totalSize, withoutNested } from './rules'
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 1)
@@ -150,5 +150,23 @@ describe('isProtectedPath: configurações e saves no perfil', () => {
     expect(isProtectedPath('C:\\Users\\ana\\Saved Games', s)).toBe(true)
     expect(isProtectedPath('C:\\Users\\ana\\Splice', s)).toBe(false)
     expect(isProtectedPath('C:\\Users\\ana\\Projetos\\.cache', s)).toBe(false)
+  })
+})
+
+describe('nomes que o Windows corta ou trata como dispositivo', () => {
+  it('espaço ou ponto no fim, e CON/NUL/AUX/COM1/LPT1 (com ou sem extensão)', () => {
+    for (const p of ['D:\\Projeto ', 'D:\\Projeto \\src', 'D:\\fotos.', 'D:\\nul', 'D:\\x\\con.txt', 'D:\\COM1', 'D:\\x\\lpt9.log', 'D:\\aux']) {
+      expect(hasUnsafeName(p), p).toBe(true)
+    }
+  })
+  it('nomes comuns passam', () => {
+    for (const p of ['D:\\Projeto', 'D:\\.git', 'D:\\x\\.vscode', 'D:\\console', 'D:\\nula', 'D:\\com10', 'D:\\a b\\c', 'D:\\']) {
+      expect(hasUnsafeName(p), p).toBe(false)
+    }
+  })
+  it('isProtectedPath recusa esses caminhos', () => {
+    const sys = { windows: 'C:\\Windows', programFiles: [], userProfile: 'C:\\Users\\ana', userFolders: [], noTouch: [] }
+    expect(isProtectedPath('D:\\Projeto ', sys)).toBe(true)
+    expect(isProtectedPath('D:\\Projeto', sys)).toBe(false)
   })
 })

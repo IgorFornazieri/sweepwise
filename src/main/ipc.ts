@@ -9,7 +9,7 @@ import { fsp } from './fs'
 import type { SweepwiseApi } from '../shared/types'
 import { CHANNELS, PROGRESS_CHANNEL, type InvokeName } from '../shared/channels'
 import { knownCaches } from './cacheLocations'
-import { measureFolder } from './scanner'
+import { diskBytes, measureFolder } from './scanner'
 import { installedAppDirs } from './installedApps'
 import { buildSystemFolders, type UserFolderName } from './systemFolders'
 import { createSession } from './session'
@@ -25,7 +25,7 @@ function userFolder(name: UserFolderName): string | null {
 
 async function sizeOf(path: string): Promise<number> {
   const info = await fsp.lstat(path)
-  return info.isDirectory() ? (await measureFolder(path)).sizeBytes : info.size
+  return info.isDirectory() ? (await measureFolder(path)).sizeBytes : diskBytes(info)
 }
 
 /**

@@ -105,10 +105,13 @@ describe('cleanItems', () => {
     ])
   })
 
-  it('não confere os caches, que são esvaziados por dentro', async () => {
-    const unchanged = vi.fn(async () => false)
-    const [result] = await cleanItems([item('cache', 'C:\\cache')], deps({ unchanged }))
-    expect(unchanged).not.toHaveBeenCalled()
-    expect(result.refused).toBeUndefined()
+  it('confere também o lugar dos caches: se mudou, não esvazia nada', async () => {
+    const listChildren = vi.fn(async () => ['C:\\cache\\a'])
+    const d = deps({ unchanged: async () => false, listChildren })
+    const [result] = await cleanItems([item('cache', 'C:\\cache')], d)
+    expect(listChildren).not.toHaveBeenCalled()
+    expect(d.trash).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ ok: false, refused: true })
+    expect(result.wholeItem).toBeUndefined()
   })
 })

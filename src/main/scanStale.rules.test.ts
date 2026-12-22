@@ -103,3 +103,23 @@ describe('isInSkippedArea: áreas em que as buscas não entram', () => {
     await expect(assertSearchable('C:\\Users\\ana\\AppData\\Roaming', ana)).rejects.toThrow('skipped-area')
   })
 })
+
+describe('scanStale: nomes que o Windows corta', () => {
+  it('não sugere "Projeto " (com espaço no fim) nem a pasta que a contém', async () => {
+    const fs = await import('node:fs/promises')
+    const long = (p: string) => (process.platform === 'win32' ? '\\\\?\\' + p : p)
+    await file(join(root, 'Projeto', 'importante.txt'), { daysAgo: 400 })
+    await file(join(root, 'Caixa', 'a.txt'), { daysAgo: 400 })
+    await fs.mkdir(long(join(root, 'Caixa', 'velho ')))
+    await fs.writeFile(long(join(root, 'Caixa', 'velho ', 'b.txt')), 'x')
+    const old = new Date(Date.now() - 400 * 86_400_000)
+    await fs.utimes(long(join(root, 'Caixa', 'velho ', 'b.txt')), old, old)
+    await fs.utimes(long(join(root, 'Caixa', 'velho ')), old, old)
+    await fs.utimes(join(root, 'Caixa'), old, old)
+    await fs.mkdir(long(join(root, 'Projeto ')))
+    await fs.writeFile(long(join(root, 'Projeto ', 'lixo.txt')), 'y')
+    await fs.utimes(long(join(root, 'Projeto ', 'lixo.txt')), old, old)
+    await fs.utimes(long(join(root, 'Projeto ')), old, old)
+    expect(await labels()).toEqual(['Projeto'])
+  })
+})

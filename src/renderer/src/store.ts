@@ -92,7 +92,7 @@ export function cleanMessage(results: CleanResult[]): string {
   return (
     `${formatBytes(freed)} foram para a Lixeira.` +
     (wholeFailed > 0
-      ? ` ${wholeFailed} item(ns) não puderam ir para a Lixeira (em uso, sem permissão ou sem Lixeira nesse disco).`
+      ? ` ${wholeFailed} item(ns) não puderam ir para a Lixeira (em uso, sem permissão, grande demais para ela ou disco sem Lixeira, como pen drive e rede). Nada foi apagado de vez.`
       : '') +
     (filesFailed > 0 ? ` ${filesFailed} arquivo(s) de cache ficaram: estavam em uso ou sem permissão.` : '') +
     (refused > 0 ? ` ${refused} item(ns) não foram limpos: mudaram depois da busca ou são protegidos. Procure de novo.` : '')

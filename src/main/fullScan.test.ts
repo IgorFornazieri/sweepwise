@@ -1,9 +1,11 @@
 // Testa a varredura completa num "disco de mentira": uma pasta temporária
 // com projetos parados, um ativo, uma pasta "Windows", um cache e downloads.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { FullScanProgress, ScanItem } from '../shared/types'
 import { fullScan } from './fullScan'
+import { unchangedSinceScan } from './changeGuard'
 import { file, removeRoot, tempRoot, testSys } from './testFs'
 
 const NOW = Date.now()
@@ -96,6 +98,14 @@ describe('fullScan', () => {
   it('avisa o andamento enquanto roda', () => {
     expect(progress.length).toBeGreaterThan(0)
     expect(progress.some((p) => p.phase === 'disk')).toBe(true)
+  })
+
+  it('tudo que ela sugere passa na conferência logo depois (as duas medições batem)', async () => {
+    const rules = { sys: deps().sys, cachePaths: new Set<string>() }
+    for (const item of items) {
+      const withReal = { ...item, guard: { ...item.guard!, real: await realpath(item.path) } }
+      expect(await unchangedSinceScan(withReal, rules), item.path).toBe(true)
+    }
   })
 
   it('para quando é cancelada', async () => {

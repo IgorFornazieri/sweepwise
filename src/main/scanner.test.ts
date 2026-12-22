@@ -1,9 +1,10 @@
 // Testa a medição e a busca de pastas paradas de verdade, numa pasta temporária.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { link, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizePath } from '../shared/rules'
 import { fsp } from './fs'
-import { fileActivity, leftoverType, measureFolder, scanStale } from './scanner'
+import { diskBytes, fileActivity, leftoverType, measureFolder, scanStale } from './scanner'
 import { file, folder, removeRoot, tempRoot, testSys } from './testFs'
 
 const NOW = Date.now()
@@ -100,5 +101,39 @@ describe('fileActivity', () => {
   it('usa a data de criação quando ela é mais nova (programa recém-instalado)', () => {
     expect(fileActivity({ mtimeMs: 100, birthtimeMs: 5000 }, true)).toBe(5000)
     expect(fileActivity({ mtimeMs: 9000, birthtimeMs: 5000 }, true)).toBe(9000)
+  })
+})
+
+describe('diskBytes: o espaço que volta ao disco', () => {
+  it('arquivo comum: o tamanho dele', () => {
+    expect(diskBytes({ size: 10_000, blocks: 24, nlink: 1 })).toBe(10_000)
+  })
+  it('arquivo só na nuvem (0 blocos no disco): 0', () => {
+    expect(diskBytes({ size: 5_000_000, blocks: 0, nlink: 1 })).toBe(0)
+  })
+  it('arquivo comprimido ou esparso: o que ocupa', () => {
+    expect(diskBytes({ size: 1_000_000, blocks: 400, nlink: 1 })).toBe(204_800)
+  })
+  it('arquivo pequeno dentro da tabela do NTFS (0 blocos): o tamanho', () => {
+    expect(diskBytes({ size: 300, blocks: 0, nlink: 1 })).toBe(300)
+  })
+  it('arquivo com outro nome em outro lugar (hard link, pnpm): 0', () => {
+    expect(diskBytes({ size: 10_000, blocks: 24, nlink: 2 })).toBe(0)
+  })
+
+  it('measureFolder não conta arquivos com hard link para fora', async () => {
+    const r = await tempRoot('sweepwise-hl-')
+    try {
+      await mkdir(join(r, 'loja'))
+      await mkdir(join(r, 'node_modules'))
+      await writeFile(join(r, 'loja', 'lib.js'), Buffer.alloc(20_000, 1))
+      await link(join(r, 'loja', 'lib.js'), join(r, 'node_modules', 'lib.js'))
+      await writeFile(join(r, 'node_modules', 'proprio.js'), Buffer.alloc(8_000, 1))
+      const s = await measureFolder(join(r, 'node_modules'))
+      expect(s.fileCount).toBe(2)
+      expect(s.sizeBytes).toBe(8_000)
+    } finally {
+      await removeRoot(r)
+    }
   })
 })

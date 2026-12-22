@@ -102,7 +102,26 @@ export interface SystemFolders {
  *   O que fica DENTRO delas pode aparecer (ex.: uma subpasta parada de Documentos);
  * - as pastas de configuração no perfil (.ssh, .aws, .gnupg...).
  */
+const DEVICE_NAMES = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i
+
+/**
+ * Nomes que o Windows não trata ao pé da letra: um espaço ou ponto no fim é
+ * cortado ("Projeto " vira "Projeto", outra pasta) e CON, NUL, AUX... são
+ * dispositivos. O Node lê essas pastas, mas a Lixeira do Windows pode acertar
+ * outra coisa: o app nunca mexe nelas.
+ */
+export function isUnsafeName(name: string): boolean {
+  if (name === '.' || name === '..') return false
+  return /[ .]$/.test(name) || DEVICE_NAMES.test(name)
+}
+
+/** Algum nome do caminho (depois do disco) é um nome que o Windows corta ou trata como dispositivo. */
+export function hasUnsafeName(path: string): boolean {
+  return path.split(/[\\/]+/).slice(1).some((part) => part !== '' && isUnsafeName(part))
+}
+
 export function isProtectedPath(path: string, sys: SystemFolders): boolean {
+  if (hasUnsafeName(path)) return true
   const p = normalizePath(path)
   if (/^[a-z]:\\?$/.test(p)) return true
   // C:\Users e a pasta de perfil de cada usuário (C:\Users\Fulano)

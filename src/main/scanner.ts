@@ -69,6 +69,21 @@ export function leftoverType(dirName: string, siblings: Set<string>): LeftoverTy
   return null
 }
 
+/**
+ * Quanto um arquivo devolve ao disco se for para a Lixeira (e ela for esvaziada):
+ * - com mais de um hard link (ex.: node_modules do pnpm, que aponta para uma
+ *   loja central), apagar um nome não libera nada: conta 0;
+ * - se ocupa menos do que o tamanho dele (arquivo só na nuvem, como os do
+ *   Dropbox e do Google Drive, esparso ou comprimido), conta o que ocupa.
+ * Arquivos pequenos (até 4 KB) podem morar dentro da tabela do NTFS e
+ * aparecer com 0 blocos: para eles vale o tamanho.
+ */
+export function diskBytes(info: { size: number; blocks?: number; nlink?: number }): number {
+  if ((info.nlink ?? 1) > 1) return 0
+  if (info.size > 4096 && typeof info.blocks === 'number') return Math.min(info.size, info.blocks * 512)
+  return info.size
+}
+
 /** Para não datar as pastas de restos ao medir (`undated` do measureFolder). */
 export const isLeftoverDir = (name: string, siblings: Set<string>): boolean => leftoverType(name, siblings) !== null
 
@@ -119,7 +134,7 @@ export async function measureFolder(dir: string, options: MeasureOptions = {}): 
         if (childDated) note(info)
         pending.push({ path: full, dated: childDated })
       } else {
-        stats.sizeBytes += info.size
+        stats.sizeBytes += diskBytes(info)
         stats.fileCount++
         if (name.toLowerCase().endsWith('.exe')) stats.hasExe = true
         if (dated) note(info)
@@ -173,6 +188,7 @@ export async function scanCaches(caches: FoundCache[], signal?: AbortSignal): Pr
         sizeBytes: s.sizeBytes,
         fileCount: s.fileCount,
         lastModified: s.newestMtime,
+        guard: { root: c.path, newest: s.newestMtime, skipLeftovers: false },
         safety: c.safety,
         whatIs: c.whatIs,
         ifDeleted: c.ifDeleted

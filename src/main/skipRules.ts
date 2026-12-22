@@ -1,6 +1,6 @@
 // Onde as buscas não entram. É a mesma regra para a varredura completa, para
 // Pastas paradas e para a conferência antes de limpar (makeBlocker).
-import { normalizePath, type SystemFolders } from '../shared/rules'
+import { isUnsafeName, normalizePath, type SystemFolders } from '../shared/rules'
 
 /**
  * Pastas em que a varredura nem entra: sistema, programas, jogos gerenciados
@@ -40,7 +40,7 @@ const EDITOR_DIRS = new Set(['.vscode', '.vscode-insiders', '.cursor', '.windsur
 export function shouldSkip(name: string, parentName: string): boolean {
   const n = name.toLowerCase()
   if (n === 'extensions' && EDITOR_DIRS.has(parentName.toLowerCase())) return true
-  return SKIP_NAMES.has(n) || n.startsWith('$') || n.startsWith('onedrive')
+  return SKIP_NAMES.has(n) || n.startsWith('$') || n.startsWith('onedrive') || isUnsafeName(name)
 }
 
 /** Recebe o caminho, o nome e o nome da pasta de cima; true = não entra. */

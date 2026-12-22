@@ -1,7 +1,7 @@
 // As travas do processo principal, de ponta a ponta: a sessão de verdade
 // (a mesma que o ipc.ts usa), com o disco de mentira e uma Lixeira falsa.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { realpath, rename, symlink } from 'node:fs/promises'
+import { readdir, realpath, rename, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { SystemFolders } from '../shared/rules'
 import { createSession, type SessionDeps } from './session'
@@ -112,5 +112,34 @@ describe('limpeza pela sessão', () => {
     await session.clean([item.id])
     const [again] = await session.clean([item.id])
     expect(again).toMatchObject({ refused: true })
+  })
+})
+
+describe('limpeza de caches pela sessão', () => {
+  it('cache que virou junção para as Fotos depois da busca: nada vai para a Lixeira', async () => {
+    await file(join(root, 'cache', 'c.bin'), { bytes: 500 })
+    await file(join(root, 'Fotos', 'ferias.jpg'), { bytes: 500, daysAgo: 400 })
+    const { session, trash } = setup({
+      knownCaches: () => [{ label: 'Cache', path: join(root, 'cache'), safety: 'safe', whatIs: '', ifDeleted: '' }],
+      listChildren: async (d) => (await readdir(d)).map((n) => join(d, n))
+    })
+    const [item] = await session.scanCaches()
+    await rename(join(root, 'cache'), join(root, 'cache-velho'))
+    await symlink(join(root, 'Fotos'), join(root, 'cache'), 'junction')
+    const [result] = await session.clean([item.id])
+    expect(trash).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ ok: false, refused: true })
+  })
+
+  it('cache normal: esvazia por dentro', async () => {
+    await file(join(root, 'cache', 'c.bin'), { bytes: 500 })
+    const { session, trash } = setup({
+      knownCaches: () => [{ label: 'Cache', path: join(root, 'cache'), safety: 'safe', whatIs: '', ifDeleted: '' }],
+      listChildren: async (d) => (await readdir(d)).map((n) => join(d, n))
+    })
+    const [item] = await session.scanCaches()
+    const [result] = await session.clean([item.id])
+    expect(trash).toHaveBeenCalledWith(join(root, 'cache', 'c.bin'))
+    expect(result.ok).toBe(true)
   })
 })
