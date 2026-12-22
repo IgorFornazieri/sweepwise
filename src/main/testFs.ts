@@ -33,9 +33,17 @@ async function testBase(): Promise<string> {
 
 /** Cria a pasta raiz de um teste (apague com removeRoot). */
 export async function tempRoot(prefix: string): Promise<string> {
-  const root = await mkdtemp(join(await testBase(), prefix))
-  roots.add(root)
-  return root
+  // Os arquivos de teste rodam em paralelo: outro pode apagar a pasta base
+  // vazia (removeRoot) entre criá-la e criar a nossa. Aí é só tentar de novo.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const root = await mkdtemp(join(await testBase(), prefix))
+      roots.add(root)
+      return root
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT' || attempt >= 20) throw err
+    }
+  }
 }
 
 export async function removeRoot(root: string): Promise<void> {
